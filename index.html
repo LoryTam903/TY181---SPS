@@ -1,0 +1,1644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Staircase Pressurization Point Finder</title>
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#16202b; --muted:#5b6b7a;
+    --line:#d8e0e7; --navy:#12263a; --red:#c0272d; --blue:#1458a6;
+    --blue-bg:#e8f1fb; --orange:#b45a00; --orange-bg:#fdf0e0;
+    --sel:#12263a; --sel-ink:#ffffff; --radius:14px;
+  }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:17px; line-height:1.45;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{ max-width:820px; margin:0 auto; padding:14px 14px 28px; }
+  header h1{ font-size:22px; font-weight:900; margin:2px 0 2px; letter-spacing:.01em; }
+  header p{ margin:0 0 12px; color:var(--muted); font-size:15px; }
+  header p b{ color:var(--ink); }
+
+  .searchbar{ padding:2px 0 4px; }
+  .sec-label{ font-size:15px; font-weight:900; letter-spacing:.06em; margin:18px 2px 8px; }
+  .describe textarea{
+    width:100%; min-height:92px; font-size:21px; font-family:inherit; font-weight:700; line-height:1.4;
+    padding:14px 16px; border:2px solid var(--navy); border-radius:var(--radius);
+    background:var(--card); color:var(--ink); outline:none; resize:vertical;
+  }
+  .describe textarea:focus{ border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-bg); }
+  .describe .find{
+    width:100%; min-height:60px; margin-top:10px; font-size:20px; font-weight:900; font-family:inherit;
+    border:2px solid var(--navy); border-radius:var(--radius); background:var(--navy); color:#fff; cursor:pointer;
+  }
+  .describe .find:active{ transform:scale(.99); }
+  .understood{ font-size:16px; margin:0 0 10px; }
+  .understood b{ font-weight:900; }
+  .nextbox{ background:#eef3f8; border:1px solid var(--line); border-radius:var(--radius); padding:12px 16px 14px; margin-top:14px; }
+  .nextbox h3.sec{ margin-top:2px; }
+  .examples{ display:flex; flex-direction:column; gap:8px; }
+  .examples button{
+    min-height:52px; text-align:left; padding:10px 14px; font-family:inherit; font-size:17px; font-weight:700;
+    border:2px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); cursor:pointer;
+  }
+  .examples button:active{ border-color:var(--navy); }
+  .searchrow{ display:flex; gap:8px; }
+  .searchrow input{
+    flex:1; min-width:0; height:56px; font-size:19px; font-family:inherit; font-weight:700;
+    padding:0 16px; border:2px solid var(--navy); border-radius:var(--radius);
+    background:var(--card); color:var(--ink); outline:none;
+  }
+  .searchrow input:focus{ border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-bg); }
+  .searchrow button{
+    flex:0 0 auto; min-width:72px; height:56px; font-size:17px; font-weight:700; font-family:inherit;
+    border:2px solid var(--line); border-radius:var(--radius); background:var(--card); color:var(--ink); cursor:pointer;
+  }
+  .hint{ color:var(--muted); font-size:14px; margin:6px 2px 0; }
+
+  #searchResults{ margin:4px 0 14px; }
+  #searchResults .count{ font-weight:700; margin:6px 2px 8px; }
+  .rlist{ display:flex; flex-direction:column; gap:8px; }
+
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px; margin-bottom:14px; }
+  .step{ display:flex; align-items:baseline; gap:8px; margin:0 0 10px; }
+  .step .n{
+    flex:0 0 auto; width:26px; height:26px; border-radius:50%; background:var(--navy); color:#fff;
+    font-size:15px; font-weight:900; display:inline-flex; align-items:center; justify-content:center;
+    transform:translateY(4px);
+  }
+  .step h2{ font-size:19px; font-weight:900; margin:0; }
+  .step .sub{ color:var(--muted); font-size:14px; }
+
+  .grid{ display:grid; gap:8px; }
+  .grid.stairs{ grid-template-columns:repeat(4,1fr); }
+  .grid.equip{ grid-template-columns:repeat(2,1fr); }
+  .grid.floors{ grid-template-columns:repeat(4,1fr); margin-top:10px; }
+  @media (min-width:560px){ .grid.floors{ grid-template-columns:repeat(6,1fr); } }
+  .pick{
+    min-height:56px; padding:10px 8px; font-family:inherit; font-size:18px; font-weight:700;
+    border:2px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink);
+    cursor:pointer; text-align:center; line-height:1.3;
+  }
+  .pick small{ display:block; font-size:13px; font-weight:500; color:var(--muted); margin-top:2px; }
+  .grid.stairs .pick{ font-size:26px; font-weight:900; min-height:64px; }
+  .pick[aria-pressed="true"]{ background:var(--sel); border-color:var(--sel); color:var(--sel-ink); }
+  .pick[aria-pressed="true"] small{ color:#c3d2e0; }
+  .pick:active{ transform:scale(.985); }
+
+  .signals{ display:flex; flex-direction:column; gap:8px; }
+  .sig{
+    display:flex; align-items:center; gap:10px; width:100%; min-height:58px; text-align:left;
+    padding:10px 12px; font-family:inherit; border:2px solid var(--line); border-radius:12px;
+    background:var(--card); color:var(--ink); cursor:pointer;
+  }
+  .sig .name{ flex:1; min-width:0; font-size:18px; font-weight:700; line-height:1.3; }
+  .sig .name small{ display:block; font-size:13px; font-weight:500; color:var(--muted); word-break:break-word; }
+  .sig .addr{ flex:0 0 auto; font-size:19px; font-weight:900; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
+  .sig[aria-pressed="true"]{ border-color:var(--navy); background:#eef3f8; box-shadow:inset 0 0 0 1px var(--navy); }
+  .sig:disabled{ opacity:.55; cursor:default; }
+  .tag{
+    flex:0 0 auto; font-size:13px; font-weight:900; padding:3px 8px; border-radius:999px; letter-spacing:.04em;
+  }
+  .tag.mj{ background:var(--blue-bg); color:var(--blue); }
+  .tag.cj{ background:var(--orange-bg); color:var(--orange); }
+  .tag.none{ background:#eceff2; color:var(--muted); }
+
+  /* result */
+  #result{ scroll-margin-top:12px; }
+  .result-empty{ color:var(--muted); font-size:16px; }
+  .result-empty b{ color:var(--ink); }
+  .legend{ display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .legend div{ display:flex; gap:10px; align-items:baseline; font-size:15px; }
+  .r-label{ font-size:20px; font-weight:900; line-height:1.35; word-break:break-word; margin:0; }
+  .r-sub{ color:var(--muted); font-size:14px; margin:4px 0 12px; word-break:break-word; }
+  .bigbox{ border-radius:var(--radius); padding:14px 16px; margin-bottom:10px; }
+  .bigbox .cap{ font-size:15px; font-weight:700; margin:0 0 2px; }
+  .bigbox .big{ font-size:46px; font-weight:900; line-height:1.12; letter-spacing:.02em; font-variant-numeric:tabular-nums; word-break:break-all; }
+  .bigbox .note{ font-size:15px; margin:4px 0 0; word-break:break-word; }
+  .bigbox.panel{ background:var(--navy); color:#fff; }
+  .bigbox.panel .cap{ color:#f2b8ba; }
+  .bigbox.panel .note{ color:#c3d2e0; }
+  .bigbox.mj{ background:var(--blue-bg); border:2px solid var(--blue); }
+  .bigbox.mj .cap{ color:var(--blue); }
+  .bigbox.cj{ background:var(--orange-bg); border:2px solid var(--orange); }
+  .bigbox.cj .cap{ color:var(--orange); }
+  .bigbox.unknown{ background:#eceff2; border:2px dashed #9fb0bf; }
+  .bigbox.unknown .big{ font-size:26px; }
+  .copyrow{ display:flex; gap:8px; margin:0 0 14px; }
+  .copyrow button{
+    flex:1; min-height:50px; font-family:inherit; font-size:16px; font-weight:700; cursor:pointer;
+    border:2px solid var(--navy); border-radius:12px; background:var(--card); color:var(--navy);
+  }
+  .copyrow button.done{ background:var(--navy); color:#fff; }
+  h3.sec{ font-size:17px; font-weight:900; margin:16px 0 8px; }
+  .chain{ display:flex; flex-direction:column; gap:8px; }
+  .chain .sig{ min-height:60px; }
+  .chain .role{ flex:0 0 84px; font-size:14px; font-weight:700; color:var(--muted); line-height:1.35; }
+  .chain .role .tag{ display:inline-block; margin-top:3px; }
+  .chain .name{ font-size:15px; font-weight:700; }
+  .chain .name small{ font-size:13px; }
+  .chain .num{ flex:0 0 auto; font-size:30px; font-weight:900; font-variant-numeric:tabular-nums; min-width:48px; text-align:right; }
+  ol.next{ margin:0; padding-left:24px; display:flex; flex-direction:column; gap:7px; font-size:16px; }
+  ol.next b{ font-weight:900; }
+  .warn{ color:var(--red); font-weight:900; }
+  footer{ color:var(--muted); font-size:13px; margin-top:18px; line-height:1.6; }
+  .hidden{ display:none !important; }
+
+  /* ---------- visual panel ---------- */
+  .viewtabs{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:4px 0 14px; }
+  .viewtabs button{
+    min-height:56px; padding:6px 4px; font-family:inherit; font-size:15px; font-weight:900; letter-spacing:.02em;
+    line-height:1.25; overflow-wrap:break-word;
+    border:2px solid var(--navy); border-radius:12px; background:var(--card); color:var(--navy); cursor:pointer;
+  }
+  @media (min-width:560px){ .viewtabs button{ font-size:17px; } }
+  .viewtabs button[aria-pressed="true"]{ background:var(--navy); color:#fff; }
+  .stairtabs{
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0 0 10px;
+    position:sticky; top:0; z-index:5; background:var(--bg); padding:8px 0;
+  }
+  .stairtabs button{
+    min-height:60px; font-family:inherit; font-size:26px; font-weight:900;
+    border:2px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); cursor:pointer;
+  }
+  .stairtabs button small{ display:block; font-size:11px; font-weight:700; letter-spacing:.08em; color:var(--muted); }
+  .stairtabs button[aria-pressed="true"]{ background:var(--navy); border-color:var(--navy); color:#fff; }
+  .stairtabs button[aria-pressed="true"] small{ color:#c3d2e0; }
+  .panel{
+    background:linear-gradient(180deg,#7d2128,#5c161d); border:2px solid #3d0f14; border-radius:18px;
+    padding:14px 10px 16px; color:#ffffff;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 4px rgba(255,255,255,.05),
+      inset 0 -14px 28px rgba(0,0,0,.22), 0 4px 16px rgba(61,15,20,.35);
+    max-width:680px; margin:0 auto;
+  }
+  .panel-hint{ text-align:center; color:rgba(255,255,255,.88); font-size:14px; font-weight:600; margin:0 0 12px; }
+  .vp-sec{ border-top:1px solid rgba(255,255,255,.28); padding:12px 2px 4px; margin-top:10px; }
+  .vp-sec:first-of-type{ border-top:none; margin-top:0; padding-top:2px; }
+  .vp-plate{
+    background:#f4efe4; color:#2b1719; text-align:center; border-radius:8px;
+    border:1px solid #d8cdb4; box-shadow:inset 0 1px 0 #ffffff, 0 1px 3px rgba(0,0,0,.35);
+    padding:8px 10px; margin:0 0 10px; font-weight:900; letter-spacing:.04em; font-size:16px; line-height:1.35;
+  }
+  .vp-plate small{ display:block; font-size:13px; font-weight:700; color:#6b4a4d; letter-spacing:.06em; }
+  .vp-plate.light{ background:#f4efe4; color:#2b1719; border:1px solid #d8cdb4; }
+  .vp-plate.light small{ color:#6b4a4d; }
+  .vp-row{ display:grid; gap:6px; }
+  .vp-row.c2{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .vp-row.c3{ grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .vp-row.c4{ grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .vp-cell{
+    font-family:inherit; background:transparent; border:2px solid transparent; border-radius:12px;
+    padding:8px 2px 7px; cursor:pointer; color:#ffffff; text-align:center; min-height:78px;
+    min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:6px;
+  }
+  .vp-cell:active{ background:rgba(255,255,255,.14); }
+  .vp-cell[aria-pressed="true"]{ border-color:#ffffff; background:rgba(255,255,255,.16); box-shadow:inset 0 0 0 1px rgba(255,255,255,.85); }
+  .vp-label{ overflow-wrap:break-word; max-width:100%; font-size:11px; font-weight:800; letter-spacing:.03em; line-height:1.3; text-transform:uppercase; }
+  /* ---------- top two rows (actual panel layout, lamps aligned) ---------- */
+  .top-plate{
+    position:relative; display:flex; align-items:center; justify-content:center; text-align:center;
+    background:#f7f3e8; color:#2b1719; border:1px solid #d8cdb4; border-radius:6px;
+    box-shadow:inset 0 1px 0 #ffffff, 0 1px 3px rgba(0,0,0,.35);
+    padding:6px 12px; font-size:10px; font-weight:700; letter-spacing:.02em; line-height:1.3;
+    text-transform:uppercase; overflow-wrap:break-word; min-width:0;
+  }
+  .top-plate::before,.top-plate::after{
+    content:""; position:absolute; top:50%; width:7px; height:7px; border-radius:50%;
+    transform:translateY(-50%);
+    background:radial-gradient(circle at 35% 30%, #f4f6f8, #9aa7b4 55%, #5b6b7a);
+    box-shadow:inset 0 -1px 1px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.18);
+  }
+  .top-plate::before{ left:3px; }
+  .top-plate::after{ right:3px; }
+  .top-plate small{ display:block; font-size:.88em; font-weight:700; color:#6b4a4d; }
+  .top-title{ width:min(94%,560px); margin:2px auto 14px; min-height:48px; font-size:12px; padding:8px 20px; }
+  .top-row{ display:grid; gap:6px; align-items:stretch; }
+  .top-row.r1{ grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .top-row.r2{
+    grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,.96fr)) repeat(2,minmax(0,1.22fr));
+    gap:3px;
+  }
+  .r2 .top-cell{ padding-left:0; padding-right:0; }
+  .r2 .top-plate::before,.r2 .top-plate::after{ width:5px; height:5px; }
+  .r2 .top-plate::before{ left:2px; }
+  .r2 .top-plate::after{ right:2px; }
+  .top-cell{
+    font-family:inherit; background:transparent; border:2px solid transparent; border-radius:12px;
+    padding:4px 1px 6px; cursor:pointer; color:#ffffff; text-align:center; min-width:0;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .top-cell:active{ background:rgba(255,255,255,.14); }
+  .top-cell[aria-pressed="true"]{ border-color:#ffffff; background:rgba(255,255,255,.16); box-shadow:inset 0 0 0 1px rgba(255,255,255,.85); }
+  .top-cell.static{ cursor:default; }
+  .top-cell.static:active{ background:transparent; }
+  /* plate stretches to the tallest plate in the row; device area is fixed
+     height with the device centred, so every device centre is on one line */
+  .top-cell .top-plate{ flex:1 1 auto; width:100%; }
+  .r1 .top-plate{ min-height:46px; font-size:9px; padding:6px 10px; }
+  .r2 .top-plate{ min-height:68px; font-size:7px; letter-spacing:-.01em; padding:5px; }
+  .top-device{ flex:0 0 64px; height:64px; display:flex; align-items:center; justify-content:center; }
+  .r2 .top-device{ flex-basis:48px; height:48px; }
+  .stair-plate-row{
+    display:grid; gap:3px; margin:12px 0 6px;
+    grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,.96fr)) repeat(2,minmax(0,1.22fr));
+  }
+  .stair-plate-wrap{ grid-column:3; width:156%; margin-left:-28%; padding:0 3px; min-width:0; }
+  .stair-plate-wrap .top-plate{ width:100%; min-height:40px; font-size:8.5px; padding:5px 12px; }
+  .mushroom{
+    flex:0 0 auto; width:58px; height:58px; border-radius:50%;
+    border:3px solid #8f161c;
+    background:radial-gradient(circle at 38% 30%, #f0766e, #d92d20 58%, #a31a12 100%);
+    box-shadow:0 4px 0 #6d0f14, 0 7px 10px rgba(0,0,0,.4),
+      inset 0 0 0 6px rgba(255,255,255,.10), inset 0 -6px 9px rgba(0,0,0,.35),
+      inset 0 4px 6px rgba(255,255,255,.35);
+    display:flex; align-items:center; justify-content:center;
+    color:rgba(255,255,255,.6); font-size:30px; line-height:1;
+  }
+  .buzzer-red{
+    flex:0 0 auto; position:relative; width:48px; height:48px; border-radius:50%;
+    border:4px solid #5c0f14;
+    background:repeating-radial-gradient(circle at center, #e5484d 0 3px, #8f161c 3px 5px, #c0272d 5px 8px);
+    box-shadow:0 3px 0 #3d0f14, 0 6px 9px rgba(0,0,0,.4), inset 0 3px 5px rgba(255,255,255,.3);
+  }
+  .buzzer-red::after{
+    content:""; position:absolute; left:50%; top:50%; width:9px; height:9px; border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle at 35% 30%, #ffc4c4, #8f161c);
+  }
+  .push.blue{ --hi:#5aa7e8; --mid:#1f6fc0; --edge:#0d4478; }
+  @media (min-width:560px){
+    .top-title{ font-size:14px; }
+    .r1 .top-plate{ font-size:12px; }
+    .r2 .top-plate{ font-size:11px; min-height:74px; padding:6px 12px; }
+    .stair-plate-wrap .top-plate{ font-size:11px; }
+  }
+  /* LAMP — real panel indicating lamp: chrome bezel ring + domed glossy lens */
+  .lamp{
+    flex:0 0 auto; position:relative; width:32px; height:32px; border-radius:50%;
+    background:conic-gradient(from 210deg,#f4f6f8,#9aa7b4 12%,#e8edf1 25%,#6f7d8c 38%,#dfe6ec 52%,#8b99a8 66%,#f2f5f7 80%,#7c8a99 92%,#f4f6f8);
+    box-shadow:0 1px 3px rgba(18,38,58,.35), inset 0 1px 1px #ffffff, inset 0 -1px 2px rgba(0,0,0,.4);
+  }
+  .lamp::before{
+    content:""; position:absolute; inset:4px; border-radius:50%;
+    background:
+      radial-gradient(circle at 32% 26%, rgba(255,255,255,.95) 0 10%, rgba(255,255,255,.28) 24%, rgba(255,255,255,0) 44%),
+      radial-gradient(circle at 50% 40%, var(--hi), var(--mid) 58%, var(--edge) 100%);
+    box-shadow:inset 0 -3px 5px rgba(0,0,0,.35), inset 0 2px 3px rgba(255,255,255,.5), 0 0 7px var(--glow);
+  }
+  .lamp.amber{ --hi:#ffe9b0; --mid:#f5a623; --edge:#a86600; --glow:rgba(245,166,35,.55); }
+  .lamp.blue{ --hi:#bcd9ff; --mid:#2f7fd0; --edge:#0f4c8c; --glow:rgba(47,127,208,.5); }
+  .lamp.green{ --hi:#c9f2cf; --mid:#35b558; --edge:#12662c; --glow:rgba(53,181,88,.5); }
+  .lamp.red{ --hi:#ffc4c4; --mid:#e5484d; --edge:#8f161c; --glow:rgba(229,72,77,.5); }
+  /* BUTTON — bigger, matte, thick black bezel, raised, marked PUSH */
+  .push{
+    flex:0 0 auto; width:46px; height:46px; border-radius:50%;
+    border:5px solid #141a21;
+    background:radial-gradient(circle at 50% 36%, var(--hi), var(--mid) 72%, var(--edge) 100%);
+    box-shadow:0 3px 0 #0c1015, 0 6px 9px rgba(18,38,58,.35),
+      inset 0 -4px 6px rgba(0,0,0,.35), inset 0 3px 4px rgba(255,255,255,.22);
+    display:flex; align-items:center; justify-content:center;
+    font-size:9px; font-weight:900; letter-spacing:.1em; color:#ffffff;
+    text-shadow:0 1px 2px rgba(0,0,0,.55);
+  }
+  .vp-cell:active .push{ transform:translateY(2px); box-shadow:0 1px 0 #0c1015, 0 2px 4px rgba(18,38,58,.3),
+    inset 0 -3px 5px rgba(0,0,0,.4), inset 0 2px 3px rgba(255,255,255,.18); }
+  .push.green{ --hi:#3cb968; --mid:#1f9d4d; --edge:#0d5c2a; }
+  .push.red{ --hi:#e5534b; --mid:#d92d20; --edge:#7d130c; }
+  .push.black{ --hi:#39434e; --mid:#232a32; --edge:#0c1015; }
+  .push.yellow{ --hi:#f7d774; --mid:#f2c94c; --edge:#b78d0e; color:#3a2c00; text-shadow:none; }
+  /* selector switch + buzzer */
+  .switch-ico{
+    flex:0 0 auto; position:relative; width:46px; height:46px; border-radius:50%;
+    border:5px solid #141a21;
+    background:radial-gradient(circle at 50% 38%, #39434e, #1c232c 75%, #0c1015);
+    box-shadow:0 3px 0 #0c1015, 0 6px 9px rgba(18,38,58,.35), inset 0 3px 4px rgba(255,255,255,.2);
+  }
+  .switch-ico::before{
+    content:""; position:absolute; left:50%; top:50%; width:9px; height:30px; border-radius:5px;
+    background:linear-gradient(180deg,#f4f6f8,#9aa7b4);
+    box-shadow:0 1px 3px rgba(0,0,0,.5);
+    transform:translate(-50%,-72%) rotate(38deg); transform-origin:50% 78%;
+  }
+  .switch-ico::after{
+    content:""; position:absolute; left:50%; top:50%; width:11px; height:11px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#e8edf1,#6f7d8c);
+    transform:translate(-50%,-50%);
+  }
+  .buzzer-ico{
+    flex:0 0 auto; width:46px; height:46px; border-radius:50%;
+    border:5px solid #141a21; background-color:#39434e;
+    background-image:radial-gradient(circle, #0c1015 2.4px, rgba(255,255,255,.14) 2.9px, transparent 3.4px);
+    background-size:10px 10px; background-position:center;
+    box-shadow:0 3px 0 #0c1015, 0 6px 9px rgba(18,38,58,.35), inset 0 3px 5px rgba(255,255,255,.18);
+  }
+  /* legend */
+  .vp-legend{
+    display:flex; flex-wrap:wrap; justify-content:center; gap:8px 22px;
+    margin:0 0 4px; padding:10px 8px; border:1px solid rgba(255,255,255,.35); border-radius:12px; background:rgba(255,255,255,.06);
+  }
+  .vp-legend .item{ display:flex; align-items:center; gap:9px; font-size:13px; font-weight:700; color:#ffffff; line-height:1.35; text-align:left; }
+  .vp-legend .item b{ font-weight:900; letter-spacing:.05em; }
+  .vp-legend .item small{ display:block; font-weight:600; color:rgba(255,255,255,.82); font-size:12px; }
+  .vp-legend .lamp{ width:26px; height:26px; }
+  .vp-legend .lamp::before{ inset:3px; }
+  .vp-legend .push{ width:36px; height:36px; border-width:4px; font-size:7px; }
+  .fan-cols{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  .fan-block{ min-width:0; border:1px solid rgba(255,255,255,.35); border-radius:12px; padding:10px 6px 6px; background:rgba(255,255,255,.06); }
+  .fan-block .vp-plate{ font-size:14px; padding:6px 4px; margin-bottom:8px; }
+  .fan-block .vp-cell{ min-height:84px; }
+  .fan-btns{ margin-top:4px; }
+  /* smoke detector / motorized smoke damper — 8 columns x 2 rows, drawing positions */
+  .sd8{
+    display:grid; gap:4px; align-items:stretch;
+    grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,.72fr)) minmax(0,1.4fr) repeat(2,minmax(0,.72fr)) repeat(2,minmax(0,.88fr));
+  }
+  .sd8-head{
+    font-size:9px; font-weight:900; letter-spacing:.03em; text-align:center; color:rgba(255,255,255,.9);
+    text-transform:uppercase; line-height:1.35; padding:0 1px 6px; overflow-wrap:break-word; min-width:0;
+  }
+  .sd8-plate{
+    background:#f4efe4; color:#2b1719; border:1px solid #d8cdb4; border-radius:8px;
+    box-shadow:inset 0 1px 0 #ffffff, 0 1px 3px rgba(0,0,0,.35);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    padding:6px 3px; min-width:0; font-weight:900; font-size:11px; letter-spacing:.02em; line-height:1.3;
+    overflow-wrap:anywhere;
+  }
+  .sd8-plate small{ display:block; font-size:8px; font-weight:800; letter-spacing:.05em; color:#6b4a4d; margin-top:3px; }
+  .sd8 .vp-cell{ min-height:76px; padding:7px 1px 6px; }
+  .sd8 .vp-label{ font-size:10px; }
+  .sd8 .lamp{ width:min(30px,100%); height:auto; aspect-ratio:1; }
+  .sd8 .push{ width:min(42px,100%); height:auto; aspect-ratio:1; border-width:4px; font-size:8px; }
+  .damper-head,.damper-row{ display:grid; grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr)); gap:4px; align-items:stretch; }
+  .damper-head{ font-size:10px; font-weight:900; letter-spacing:.03em; text-align:center; color:rgba(255,255,255,.9); text-transform:uppercase; padding:0 0 6px; line-height:1.35; }
+  .damper-row{ border-top:1px solid rgba(255,255,255,.28); padding:4px 0; }
+  .damper-name{
+    display:flex; flex-direction:column; justify-content:center; padding:6px 6px 6px 8px;
+    background:#f4efe4; color:#2b1719; border:1px solid #d8cdb4; border-radius:8px;
+    box-shadow:inset 0 1px 0 #ffffff, 0 1px 3px rgba(0,0,0,.35);
+    font-weight:900; font-size:14px; line-height:1.35; word-break:break-word;
+  }
+  .damper-name small{ font-weight:700; color:#6b4a4d; font-size:11px; letter-spacing:.03em; }
+  .damper-row .vp-cell{ min-height:72px; }
+  .damper-row .lamp{ width:26px; height:26px; }
+  .damper-row .lamp::before{ inset:3px; }
+  .damper-row .push{ width:38px; height:38px; border-width:4px; font-size:7px; }
+  #panelResult{ margin-top:14px; }
+  .addr-grid{ display:grid; gap:10px; }
+  @media (min-width:640px){ .addr-grid.two{ grid-template-columns:1fr 1fr; } }
+  .addrbox{ border-radius:var(--radius); padding:14px 16px; }
+  .addrbox .cap{ font-size:15px; font-weight:900; letter-spacing:.04em; margin:0 0 8px; }
+  .addrbox.mj{ background:var(--blue-bg); border:2px solid var(--blue); }
+  .addrbox.mj .cap{ color:var(--blue); }
+  .addrbox.cj{ background:var(--orange-bg); border:2px solid var(--orange); }
+  .addrbox.cj .cap{ color:var(--orange); }
+  .addrbox.none{ background:#eceff2; border:2px dashed #9fb0bf; }
+  .addr-line{ display:flex; align-items:baseline; gap:10px; margin:2px 0; flex-wrap:wrap; }
+  .addr-line .k{ flex:0 0 86px; font-size:14px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .addr-line .v{ font-size:30px; font-weight:900; letter-spacing:.02em; font-variant-numeric:tabular-nums; word-break:break-all; line-height:1.2; }
+  .addr-line .v.small{ font-size:19px; }
+  .addrbox .note{ font-size:14px; margin:8px 0 0; color:var(--muted); word-break:break-word; }
+  .vp-note{ font-size:16px; margin:12px 2px 0; }
+  .vp-note b{ font-weight:900; }
+  .vp-caution{ background:#fdf0e0; border:2px solid var(--orange); border-radius:12px; padding:10px 14px; margin-top:12px; font-size:16px; font-weight:700; }
+
+  /* ---------- panel + result side by side ---------- */
+  .visual-layout{ display:block; }
+  /* narrow: result sticks to the bottom of the screen, always visible */
+  #panelResult{
+    position:sticky; z-index:20;
+    bottom:calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    max-height:min(54dvh,560px); overflow:auto;
+    box-shadow:0 10px 32px rgba(18,38,58,.30);
+  }
+  .pr-head{ display:flex; align-items:flex-start; gap:10px; }
+  .pr-head .r-label{ flex:1; min-width:0; }
+  .pr-toggle{
+    flex:0 0 auto; min-height:40px; padding:6px 14px; font-family:inherit;
+    font-size:15px; font-weight:800; border:2px solid var(--navy); border-radius:10px;
+    background:var(--card); color:var(--navy); cursor:pointer;
+  }
+  .pr-summary{ display:none; font-size:17px; font-weight:800; margin:6px 0 0; font-variant-numeric:tabular-nums; }
+  #panelResult .r-label{ font-size:19px; }
+  #panelResult .r-sub{ margin-bottom:8px; }
+  #panelResult .addr-grid.two{ grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  #panelResult .addrbox{ padding:12px; min-width:0; }
+  #panelResult .addrbox .cap{ font-size:13px; margin-bottom:2px; }
+  #panelResult .addr-line{ flex-direction:column; align-items:flex-start; gap:0; margin:5px 0; }
+  #panelResult .addr-line .k{ flex:none; font-size:12px; }
+  #panelResult .addr-line .v{ font-size:27px; }
+  #panelResult .addrbox .note{ font-size:13px; }
+  #panelResult .vp-note{ font-size:15px; margin-top:9px; }
+  #panelResult .copyrow button{ min-height:46px; }
+  @media (max-width:899px){
+    #panelResult.collapsed .pr-body{ display:none; }
+    #panelResult.collapsed .pr-summary{ display:block; }
+  }
+  /* wide: panel left, result right and stuck to the top */
+  @media (min-width:900px){
+    .wrap{ max-width:1320px; }
+    header,.viewtabs,#findView,#procedureView,footer{ max-width:820px; margin-left:auto; margin-right:auto; }
+    .visual-layout{
+      display:grid; grid-template-columns:minmax(0,55fr) minmax(0,45fr);
+      gap:16px; align-items:start;
+    }
+    .visual-layout .panel{ width:100%; margin:0; }
+    #panelResult{
+      top:92px; bottom:auto; margin:0;
+      max-height:calc(100dvh - 108px); box-shadow:none;
+    }
+    .pr-toggle{ display:none; }
+  }
+  @media (min-width:900px) and (max-width:1179px){
+    #panelResult .addr-grid.two{ grid-template-columns:minmax(0,1fr); }
+  }
+  /* ---------- procedure flow chart ---------- */
+  .proc{ max-width:680px; margin:0 auto; }
+  .proc h2{ font-size:24px; font-weight:900; line-height:1.25; margin:4px 2px 4px; }
+  .proc-sub{ color:var(--muted); font-size:16px; font-weight:600; margin:0 2px 16px; }
+  .proc-sub .redkey{ color:#d92b1f; font-weight:900; }
+  .flow{ list-style:none; margin:0; padding:0; }
+  .flow-step{
+    position:relative; background:var(--card); border:1px solid var(--line);
+    border-radius:16px; padding:16px 16px 18px; margin:0 0 40px;
+    box-shadow:0 2px 8px rgba(18,38,58,.07);
+  }
+  .flow-step:not(:last-child)::after{
+    content:"\2193"; position:absolute; left:50%; bottom:-38px; transform:translateX(-50%);
+    font-size:28px; font-weight:900; line-height:1; color:#6d1a21;
+  }
+  .flow-step:last-child{ margin-bottom:14px; }
+  .flow-head{ display:flex; align-items:center; gap:12px; margin:0 0 12px; }
+  .flow-num{
+    flex:0 0 auto; width:40px; height:40px; border-radius:50%;
+    background:linear-gradient(180deg,#7d2128,#5c161d); color:#ffffff;
+    font-size:20px; font-weight:900; display:inline-flex; align-items:center; justify-content:center;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 2px 5px rgba(61,15,20,.35);
+  }
+  .flow-head h3{ font-size:20px; font-weight:900; line-height:1.3; margin:0; }
+  .lcd{
+    background:linear-gradient(180deg,#c6e86a,#a8d63e);
+    border:3px solid #2c3d1c; border-radius:10px; padding:14px 16px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    font-size:15px; font-weight:700; line-height:1.6; letter-spacing:.02em; color:#1e2e0f;
+    box-shadow:inset 0 2px 10px rgba(44,61,28,.35), inset 0 0 0 2px rgba(255,255,255,.25);
+    overflow-wrap:break-word;
+  }
+  @media (min-width:560px){ .lcd{ font-size:17px; } }
+  .lcd-hl{
+    background:#24350f; color:#c6e86a; padding:1px 7px; border-radius:3px;
+    box-decoration-break:clone; -webkit-box-decoration-break:clone;
+  }
+  .keyrow{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .key{
+    display:inline-flex; align-items:center; justify-content:center; text-align:center;
+    min-width:46px; min-height:48px; padding:9px 14px;
+    background:#e6eaee; color:#3c4a57; border:2px solid #c4ced7; border-radius:10px;
+    font-size:15px; font-weight:800; line-height:1.3; letter-spacing:.02em;
+    box-shadow:0 3px 0 #b9c4cf; overflow-wrap:break-word; max-width:100%;
+  }
+  .key.press{
+    background:#d92b1f; color:#ffffff; border-color:#a31a12;
+    box-shadow:0 0 0 3px rgba(217,43,31,.28), 0 3px 0 #7d130c;
+  }
+  .flow-note{ font-size:16px; font-weight:600; color:var(--ink); margin:12px 2px 0; }
+  .proc-warn{
+    background:#fdf0e0; border:2px solid var(--orange); border-radius:14px;
+    padding:14px 16px; font-size:16px; font-weight:700; line-height:1.5; margin:0 0 6px;
+  }
+  @media (prefers-reduced-motion:reduce){ *{ scroll-behavior:auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Staircase Pressurization Point Finder</h1>
+    <p>Tap the panel lamp or button — or describe the fault</p>
+  </header>
+
+  <nav class="viewtabs" aria-label="View">
+    <button type="button" data-view="visual" aria-pressed="true">VISUAL PANEL</button>
+    <button type="button" data-view="find" aria-pressed="false">DESCRIBE / SEARCH</button>
+    <button type="button" data-view="procedure" aria-pressed="false">PROCEDURE</button>
+  </nav>
+
+  <section id="visualView">
+    <div class="stairtabs" id="stairTabs" role="group" aria-label="Staircase"></div>
+    <div class="visual-layout">
+      <div class="panel" id="panel"></div>
+      <section class="card" id="panelResult" aria-live="polite"></section>
+    </div>
+  </section>
+
+  <section id="findView" class="hidden">
+  <section class="describe">
+    <textarea id="desc" rows="3" autocomplete="off"
+      placeholder="e.g. SPF 7B duty L3 燈無著"
+      aria-label="Describe the fault"></textarea>
+    <button class="find" id="findBtn" type="button">Find point</button>
+    <p class="hint">Chinese or English — staircase, equipment and what is faulty. e.g. “2B 130號風扇起動唔到”, “7A 74號閘藍燈唔著”.</p>
+  </section>
+
+  <section class="card" id="result" aria-live="polite"></section>
+
+  <h2 class="sec-label">SEARCH POINTS</h2>
+  <div class="searchbar">
+    <div class="searchrow">
+      <input id="q" type="search" inputmode="search" autocomplete="off"
+             placeholder="130 · 7B L3 · damper" aria-label="Search points">
+      <button id="clearQ" type="button">Clear</button>
+    </div>
+    <p class="hint">Type a number, address or keyword — e.g. "130", "7B L3", "MSFD 7A close".</p>
+  </div>
+  <section id="searchResults" class="hidden" aria-live="polite"></section>
+
+  <h2 class="sec-label">EXAMPLES — TAP TO TRY</h2>
+  <div class="examples" id="examples"></div>
+
+  </section>
+
+  <section id="procedureView" class="hidden">
+    <div class="proc">
+      <h2>Panel Procedure — Flow Chart</h2>
+      <p class="proc-sub">Force a control point ON/OFF · example L02M075 Buzzer Control · <span class="redkey">red key</span> = press this</p>
+
+      <ol class="flow">
+        <li class="flow-step">
+          <div class="flow-head"><span class="flow-num">1</span><h3>Main screen</h3></div>
+          <div class="lcd">
+            <div>TSING YI 181 - SPS PANEL</div>
+            <div>SYSTEM STATUS: TROUBLE</div>
+            <div><span class="lcd-hl">PROGRAM/ALTER STATUS</span> MAIN MENU</div>
+          </div>
+          <div class="keyrow"><span class="key press">PROGRAM/ALTER STATUS</span><span class="key">MAIN MENU</span></div>
+        </li>
+
+        <li class="flow-step">
+          <div class="flow-head"><span class="flow-num">2</span><h3>Enter password</h3></div>
+          <div class="lcd">
+            <div>PROGRAM/ALTER STATUS ENTRY SCREEN</div>
+            <div>ENTER PASSWORD: ****</div>
+            <div><span class="lcd-hl">ACCEPT</span></div>
+          </div>
+          <div class="keyrow"><span class="key">1</span><span class="key">2</span><span class="key">3</span><span class="key press">ACCEPT</span></div>
+          <p class="flow-note">Key in password on the number keypad.</p>
+        </li>
+
+        <li class="flow-step">
+          <div class="flow-head"><span class="flow-num">3</span><h3>Alter Status menu</h3></div>
+          <div class="lcd">
+            <div>PROGRAM/ALTER STATUS MENU</div>
+            <div><span class="lcd-hl">ALTER STATUS MENU</span></div>
+          </div>
+          <div class="keyrow"><span class="key press">ALTER STATUS MENU</span></div>
+        </li>
+
+        <li class="flow-step">
+          <div class="flow-head"><span class="flow-num">4</span><h3>Page 1 &rarr; MORE</h3></div>
+          <div class="lcd">
+            <div>ALTER STATUS MENU</div>
+            <div>DISABLE/ENABLE&nbsp;&nbsp;WALK TEST</div>
+            <div>DETECTOR SENSITIVITY&nbsp;&nbsp;CHANGE TIME/DATE</div>
+            <div>CLEAR VERIFY COUNTS&nbsp;&nbsp;<span class="lcd-hl">MORE</span></div>
+          </div>
+          <div class="keyrow"><span class="key">BACK</span><span class="key press">MORE</span></div>
+        </li>
+
+        <li class="flow-step">
+          <div class="flow-head"><span class="flow-num">5</span><h3>Page 2 &rarr; Control On/Off</h3></div>
+          <div class="lcd">
+            <div>ALTER STATUS MENU</div>
+            <div><span class="lcd-hl">CONTROL ON/OFF</span></div>
+            <div>MORE&nbsp;&nbsp;BACK</div>
+          </div>
+          <div class="keyrow"><span class="key press">CONTROL ON/OFF</span><span class="key">MORE</span><span class="key">BACK</span></div>
+        </li>
+
+        <li class="flow-step">
+          <div class="flow-head"><span class="flow-num">6</span><h3>Select the point</h3></div>
+          <div class="lcd">
+            <div>CONTROL POINT SELECT</div>
+            <div>POINT SELECT: <span class="lcd-hl">L02M075</span> (MODULE)</div>
+            <div>NEXT POINT&nbsp;&nbsp;PREVIOUS POINT</div>
+            <div><span class="lcd-hl">ACCEPT</span></div>
+          </div>
+          <div class="keyrow"><span class="key">L</span><span class="key">0</span><span class="key">2</span><span class="key">M</span><span class="key">0</span><span class="key">7</span><span class="key">5</span><span class="key press">ACCEPT</span></div>
+          <p class="flow-note">Type the M address from the programme table.</p>
+        </li>
+
+        <li class="flow-step">
+          <div class="flow-head"><span class="flow-num">7</span><h3>Check point, then force</h3></div>
+          <div class="lcd">
+            <div>CONTROL ON-OFF&nbsp;&nbsp;L02M075</div>
+            <div>AUTOMATIC ON</div>
+            <div>Buzzer Control</div>
+            <div>RELAY</div>
+            <div><span class="lcd-hl">FORCE OFF</span>&nbsp;&nbsp;BACK</div>
+          </div>
+          <div class="keyrow"><span class="key press">FORCE OFF</span><span class="key">BACK</span></div>
+          <p class="flow-note">Check name + type first. Press FORCE ON or FORCE OFF as needed.</p>
+        </li>
+
+        <li class="flow-step">
+          <div class="flow-head"><span class="flow-num">8</span><h3>Confirm + restore</h3></div>
+          <div class="lcd">
+            <div>PLEASE WAIT</div>
+            <div>OPERATION COMPLETE</div>
+            <div>&rarr; AUTOMATIC OFF</div>
+          </div>
+          <div class="keyrow"><span class="key press">FORCE ON (restore)</span><span class="key">BACK</span></div>
+          <p class="flow-note">After testing, restore to AUTOMATIC, then BACK to main screen.</p>
+        </li>
+      </ol>
+
+      <p class="proc-warn">A forced point is out of automatic control. Never leave a fan/damper point forced after the test — restore it and record what you did.</p>
+    </div>
+  </section>
+
+  <footer>
+    Panel layout: drawing 239449-DW-AC-601 (supervisory panel, G/F FS control room), lamps and buttons labelled with their true names. Data: ver 4 Tsing Yi 181 POINTLIST (updated 2017-03-22) — 621 M points, 308 D points, 74 button points, checked point by point against the Excel list. Unmatched points are shown as not found; no numbers are guessed.<br>
+    MJ = monitoring input, rotary number = D address number; CJ = control output relay, handwritten label = M address number; enter the M address at panel READ POINT.
+  </footer>
+</div>
+
+<script>
+"use strict";
+var DATA = {"M":[["L01M001","Track Superv","MINI/DUAL MONITOR","MSFD-1FL2A CLOSE(S)",""],["L01M002","Track Superv","MINI/DUAL MONITOR","MSFD-1FL2A OPEN(S)",""],["L01M003","Relay","RELAY","MSFD-1FL2A CONTROL",",Z201,Z101,Z102"],["L01M004","Track Superv","MINI/DUAL MONITOR","MSFD-2FL2A CLOSE(S)",""],["L01M005","Track Superv","MINI/DUAL MONITOR","MSFD-2FL2A OPEN(S)",""],["L01M006","Relay","RELAY","MSFD-2FL2A CONTROL",",Z202,Z101,Z102,Z103"],["L01M007","Track Superv","MINI/DUAL MONITOR","MSFD-3FL2A CLOSE(S)",""],["L01M008","Track Superv","MINI/DUAL MONITOR","MSFD-3FL2A OPEN(S)",""],["L01M009","Relay","RELAY","MSFD-3FL2A CONTROL",",Z203,Z101,Z102,Z103,Z104"],["L01M010","Track Superv","MINI/DUAL MONITOR","MSFD-5FL2A CLOSE(S)",""],["L01M011","Track Superv","MINI/DUAL MONITOR","MSFD-5FL2A OPEN(S)",""],["L01M012","Relay","RELAY","MSFD-5FL2A CONTROL",",Z205"],["L01M013","Track Superv","MINI/DUAL MONITOR","MSFD-6FL2A CLOSE(S)",""],["L01M014","Track Superv","MINI/DUAL MONITOR","MSFD-6FL2A OPEN(S)",""],["L01M015","Relay","RELAY","MSFD-6FL2A CONTROL",",Z206,Z105,Z106,Z107"],["L01M016","Track Superv","MINI/DUAL MONITOR","MSFD-7FL2A CLOSE(S)",""],["L01M017","Track Superv","MINI/DUAL MONITOR","MSFD-7FL2A OPEN(S)",""],["L01M018","Relay","RELAY","MSFD-7FL2A CONTROL",",Z207,Z106,Z107,Z108"],["L01M019","Track Superv","MINI/DUAL MONITOR","MSFD-8FL2A CLOSE(S)",""],["L01M020","Track Superv","MINI/DUAL MONITOR","MSFD-8FL2A OPEN(S)",""],["L01M021","Relay","RELAY","MSFD-8FL2A CONTROL",",Z208,Z107,Z108,Z109"],["L01M022","Track Superv","MINI/DUAL MONITOR","MSFD-9FL2A CLOSE(S)",""],["L01M023","Track Superv","MINI/DUAL MONITOR","MSFD-9FL2A OPEN(S)",""],["L01M024","Relay","RELAY","MSFD-9FL2A CONTROL",",Z209"],["L01M025","Track Superv","MINI/DUAL MONITOR","MSFD-10FL2A CLOSE(S)",""],["L01M026","Track Superv","MINI/DUAL MONITOR","MSFD-10FL2A OPEN(S)",""],["L01M027","Relay","RELAY","MSFD-10FL2A CONTROL",",Z210"],["L01M028","Track Superv","MINI/DUAL MONITOR","MSFD-11FL2A CLOSE(S)",""],["L01M029","Track Superv","MINI/DUAL MONITOR","MSFD-11FL2A OPEN(S)",""],["L01M030","Relay","RELAY","MSFD-11FL2A CONTROL",",Z211,Z110,Z111,Z112,Z113"],["L01M031","Track Superv","MINI/DUAL MONITOR","MSFD-12FL2A CLOSE(S)",""],["L01M032","Track Superv","MINI/DUAL MONITOR","MSFD-12FL2A OPEN(S)",""],["L01M033","Relay","RELAY","MSFD-12FL2A CONTROL",",Z212,Z111,Z112,Z113"],["L01M034","Track Superv","MINI/DUAL MONITOR","MSFD-13FL2A CLOSE(S)",""],["L01M035","Track Superv","MINI/DUAL MONITOR","MSFD-13FL2A OPEN(S)",""],["L01M036","Relay","RELAY","MSFD-13FL2A CONTROL",",Z213,Z112,Z113"],["L01M037","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2A STOP",""],["L01M038","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2A RUNNING",""],["L01M039","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2A NO FLOW",""],["L01M040","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2A L1 POWER ON",""],["L01M041","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2A L2 POWER ON",""],["L01M042","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2A L3 POWER ON",""],["L01M043","Relay","RELAY","STANDBY SPF-RFL2A RUN CONTROL",",Z22"],["L01M044","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2A STOP",""],["L01M045","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2A RUNNING",",Z15"],["L01M046","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2A NO FLOW",""],["L01M047","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2A L1 POWER ON",""],["L01M048","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2A L2 POWER ON",""],["L01M049","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2A L3 POWER ON",""],["L01M050","Relay","RELAY","DUTY SPF-RFL2A RUN CONTROL",",ZL21"],["L01M051","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2A-01 L1 POWER ON",""],["L01M052","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2A-01 L2 POWER ON",""],["L01M053","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2A-01 L3 POWER ON",""],["L01M054","Relay","RELAY","STANDBY AFA-RFL2A-01 RUN CONTROL",",Z24"],["L01M055","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2A-01 STOP",""],["L01M056","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2A-01 RUNNING",""],["L01M057","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2A-01 NO FLOW",""],["L01M058","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2A-01 STOP",""],["L01M059","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2A-01 RUNNING",""],["L01M060","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2A-01 NO FLOW",""],["L01M061","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2A-01 L1 POWER ON",""],["L01M062","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2A-01 L2 POWER ON",""],["L01M063","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2A-01 L3 POWER ON",""],["L01M064","Relay","RELAY","DUTY AFA-RFL2A-01 RUN CONTROL",",Z23,Z200"],["L01M065","Track Superv","MINI/DUAL MONITOR","2A PANEL AUTO STATUS",""],["L01M066","Track Superv","MINI/DUAL MONITOR","2A PANEL MANUAL STATUS",",Z10,Z100"],["L01M067","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2A1 CLOSE STATUS",""],["L01M068","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2A1 OPEN STATUS",""],["L01M069","Relay","RELAY","MSFD-RFL2A1 CONTROL",",ZL13"],["L01M070","NC Sup T","MINI/DUAL MONITOR","SDRF-2A1 S/D TRIP",",Z33"],["L01M071","NC Sup T","MINI/DUAL MONITOR","SDRF-2A1 S/D FIRE",",Z33"],["L01M072","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2A2 CLOSE STATUS",""],["L01M073","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2A2 OPEN STATUS",""],["L01M074","Relay","RELAY","MSFD-RFL2A2 CONTROL",",ZL14"],["L01M075","NC Sup T","MINI/DUAL MONITOR","SDRF-2A2 S/D TRIP",",Z34"],["L01M076","NC Sup T","MINI/DUAL MONITOR","SDRF-2A2 S/D FIRE",",Z34"],["L01M077","Track Superv","MINI/DUAL MONITOR","MSFD-1FL2B CLOSE(S)",""],["L01M078","Track Superv","MINI/DUAL MONITOR","MSFD-1FL2B OPEN(S)",""],["L01M079","Relay","RELAY","MSFD-1FL2B CONTROL",",Z251,Z101,Z102"],["L01M080","Track Superv","MINI/DUAL MONITOR","MSFD-2FL2B CLOSE(S)",""],["L01M081","Track Superv","MINI/DUAL MONITOR","MSFD-2FL2B OPEN(S)",""],["L01M082","Relay","RELAY","MSFD-2FL2B CONTROL",",Z252,Z101,Z102,Z103"],["L01M083","Track Superv","MINI/DUAL MONITOR","MSFD-3FL2B CLOSE(S)",""],["L01M084","Track Superv","MINI/DUAL MONITOR","MSFD-3FL2B OPEN(S)",""],["L01M085","Relay","RELAY","MSFD-3FL2B CONTROL",",Z253,Z101,Z102,Z103,Z104"],["L01M086","Track Superv","MINI/DUAL MONITOR","MSFD-5FL2B CLOSE(S)",""],["L01M087","Track Superv","MINI/DUAL MONITOR","MSFD-5FL2B OPEN(S)",""],["L01M088","Relay","RELAY","MSFD-5FL2B CONTROL",",Z255"],["L01M089","Track Superv","MINI/DUAL MONITOR","MSFD-6FL2B CLOSE(S)",""],["L01M090","Track Superv","MINI/DUAL MONITOR","MSFD-6FL2B OPEN(S)",""],["L01M091","Relay","RELAY","MSFD-6FL2B CONTROL",",Z256,Z105,Z106,Z107"],["L01M092","Track Superv","MINI/DUAL MONITOR","MSFD-7FL2B CLOSE(S)",""],["L01M093","Track Superv","MINI/DUAL MONITOR","MSFD-7FL2B OPEN(S)",""],["L01M094","Relay","RELAY","MSFD-7FL2B CONTROL",",Z257,Z106,Z107,Z108"],["L01M095","Track Superv","MINI/DUAL MONITOR","MSFD-8FL2B CLOSE(S)",""],["L01M096","Track Superv","MINI/DUAL MONITOR","MSFD-8FL2B OPEN(S)",""],["L01M097","Relay","RELAY","MSFD-8FL2B CONTROL",",Z258,Z107,Z108,Z109"],["L01M098","Track Superv","MINI/DUAL MONITOR","MSFD-9FL2B CLOSE(S)",""],["L01M099","Track Superv","MINI/DUAL MONITOR","MSFD-9FL2B OPEN(S)",""],["L01M100","Relay","RELAY","MSFD-9FL2B CONTROL",",Z259"],["L01M101","Track Superv","MINI/DUAL MONITOR","MSFD-10FL2B CLOSE(S)",""],["L01M102","Track Superv","MINI/DUAL MONITOR","MSFD-10FL2B OPEN(S)",""],["L01M103","Relay","RELAY","MSFD-10FL2B CONTROL",",Z260"],["L01M104","Track Superv","MINI/DUAL MONITOR","MSFD-11FL2B CLOSE(S)",""],["L01M105","Track Superv","MINI/DUAL MONITOR","MSFD-11FL2B OPEN(S)",""],["L01M106","Relay","RELAY","MSFD-11FL2B CONTROL",",Z261,Z110,Z111,Z112,Z113"],["L01M107","Track Superv","MINI/DUAL MONITOR","MSFD-12FL2B CLOSE(S)",""],["L01M108","Track Superv","MINI/DUAL MONITOR","MSFD-12FL2B OPEN(S)",""],["L01M109","Relay","RELAY","MSFD-12FL2B CONTROL",",Z262,Z111,Z112,Z113"],["L01M110","Track Superv","MINI/DUAL MONITOR","MSFD-13FL2B CLOSE(S)",""],["L01M111","Track Superv","MINI/DUAL MONITOR","MSFD-13FL2B OPEN(S)",""],["L01M112","Relay","RELAY","MSFD-13FL2B CONTROL",",Z263,Z112,Z113"],["L01M113","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2B STOP",""],["L01M114","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2B RUNNING",""],["L01M115","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2B NO FLOW",""],["L01M116","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2B L1 POWER ON",""],["L01M117","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2B L2 POWER ON",""],["L01M118","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL2B L3 POWER ON",""],["L01M119","Relay","RELAY","STANDBY SPF-RFL2B RUN CONTROL",",Z26"],["L01M120","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2B STOP",""],["L01M121","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2B RUNNING",",Z16"],["L01M122","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2B NO FLOW",""],["L01M123","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2B L1 POWER ON",""],["L01M124","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2B L2 POWER ON",""],["L01M125","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL2B L3 POWER ON",""],["L01M126","Relay","RELAY","DUTY SPF-RFL2B RUN CONTROL",",ZL22"],["L01M127","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2B-01 L1 POWER ON",""],["L01M128","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2B-01 L2 POWER ON",""],["L01M129","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2B-01 L3 POWER ON",""],["L01M130","Relay","RELAY","STANDBY AFA-RFL2B-01 RUN CONTROL",",Z28"],["L01M131","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2B-01 STOP",""],["L01M132","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2B-01 RUNNING",""],["L01M133","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL2B-01 NO FLOW",""],["L01M134","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2B-01 STOP",""],["L01M135","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2B-01 RUNNING",""],["L01M136","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2B-01 NO FLOW",""],["L01M137","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2B-01 L1 POWER ON",""],["L01M138","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2B-01 L2 POWER ON",""],["L01M139","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL2B-01 L3 POWER ON",""],["L01M140","Relay","RELAY","DUTY AFA-RFL2B-01 RUN CONTROL",",Z27,Z200"],["L01M141","Track Superv","MINI/DUAL MONITOR","2B PANEL AUTO STATUS",""],["L01M142","Track Superv","MINI/DUAL MONITOR","2B PANEL MANUAL STATUS",",Z11,Z100"],["L01M143","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2B1 CLOSE STATUS",""],["L01M144","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2B1 OPEN STATUS",""],["L01M145","Relay","RELAY","MSFD-RFL2B1 CONTROL",",ZL15"],["L01M146","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2B2 CLOSE STATUS",""],["L01M147","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2B2 OPEN STATUS",""],["L01M148","Relay","RELAY","MSFD-RFL2B2 CONTROL",",ZL16"],["L01M149","NC Sup T","MINI/DUAL MONITOR","SDRF-2B1 S/D TRIP",",Z35"],["L01M150","NC Sup T","MINI/DUAL MONITOR","SDRF-2B1 S/D FIRE",",Z35"],["L01M151","NC Sup T","MINI/DUAL MONITOR","SDRF-2B2 S/D TRIP",",Z36"],["L01M152","NC Sup T","MINI/DUAL MONITOR","SDRF-2B2 S/D FIRE",",Z36"],["L01M153","Relay","RELAY","GF 2B man. override CONTROL",",Z99"],["L01M154","Relay","RELAY","GF 2A man. Override CONTROL",",Z99"],["L01M155","Track Superv","MINI/DUAL MONITOR","MOD-RFL2A1 CLOSED",""],["L01M156","Track Superv","MINI/DUAL MONITOR","MOD-RFL2B1 CLOSED",""],["L02M001","Track Superv","MINI/DUAL MONITOR","SPF-RFL2A Duty FAN ON",",Z21"],["L02M002","Track Superv","MINI/DUAL MONITOR","SPF-RFL2A SDB FAN ON",",Z22"],["L02M003","Track Superv","MINI/DUAL MONITOR","SPF-RFL2B Duty FAN ON",",Z25"],["L02M004","Track Superv","MINI/DUAL MONITOR","SPF-RFL2B SDB FAN ON",",Z26"],["L02M005","Track Superv","MINI/DUAL MONITOR","SPF-RFL7A Duty FAN ON",",Z71"],["L02M006","Track Superv","MINI/DUAL MONITOR","SPF-RFL7A SDB FAN ON",",Z72"],["L02M007","Track Superv","MINI/DUAL MONITOR","SPF-RFL7B Duty FAN ON",",Z75"],["L02M008","Track Superv","MINI/DUAL MONITOR","SPF-RFL7B SDB FAN ON",",Z76"],["L02M009","Track Superv","MINI/DUAL MONITOR","AFR-RFL2A Duty FAN ON",",Z23"],["L02M010","Track Superv","MINI/DUAL MONITOR","AFR-RFL2A SDB FAN ON",",Z24"],["L02M011","Track Superv","MINI/DUAL MONITOR","BFR-RFL2B Duty FAN ON",",Z27"],["L02M012","Track Superv","MINI/DUAL MONITOR","BFR-RFL2B SDB FAN ON",",Z28"],["L02M013","Track Superv","MINI/DUAL MONITOR","AFR-RFL7A Duty FAN ON",",Z73"],["L02M014","Track Superv","MINI/DUAL MONITOR","AFR-RFL7A SDB FAN ON",",Z74"],["L02M015","Track Superv","MINI/DUAL MONITOR","AFR-RFL7B Duty FAN ON",",Z77"],["L02M016","Track Superv","MINI/DUAL MONITOR","AFR-RFL7B SDB FAN ON",",Z78"],["L02M017","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2A1 Intake DAMPER1 OPEN",",Z29"],["L02M018","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2A1 Intake DAMPER2 OPEN",",Z30"],["L02M019","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2B1 Intake DAMPER1 OPEN",",Z31"],["L02M020","Track Superv","MINI/DUAL MONITOR","MSFD-RFL2B1 Intake DAMPER2 OPEN",",Z32"],["L02M021","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7A1 Intake DAMPER1 OPEN",",Z79"],["L02M022","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7A1 Intake DAMPER2 OPEN",",Z80"],["L02M023","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7B1 Intake DAMPER1 OPEN",",Z81"],["L02M024","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7B1 Intake DAMPER2 OPEN",",Z82"],["L02M025","Track Superv","MINI/DUAL MONITOR","MSFD-1FL2A DAMPER OPEN",",Z201"],["L02M026","Track Superv","MINI/DUAL MONITOR","MSFD-2FL2A DAMPER OPEN",",Z202"],["L02M027","Track Superv","MINI/DUAL MONITOR","MSFD-3FL2A DAMPER OPEN",",Z203"],["L02M028","Track Superv","MINI/DUAL MONITOR","MSFD-5FL2A DAMPER OPEN",",Z205"],["L02M029","Track Superv","MINI/DUAL MONITOR","MSFD-6FL2A DAMPER OPEN",",Z206"],["L02M030","Track Superv","MINI/DUAL MONITOR","MSFD-7FL2A DAMPER OPEN",",Z207"],["L02M031","Track Superv","MINI/DUAL MONITOR","MSFD-8FL2A DAMPER OPEN",",Z208"],["L02M032","Track Superv","MINI/DUAL MONITOR","MSFD-9FL2A DAMPER OPEN",",Z209"],["L02M033","Track Superv","MINI/DUAL MONITOR","MSFD-10FL2A DAMPER OPEN",",Z210"],["L02M034","Track Superv","MINI/DUAL MONITOR","MSFD-11FL2A DAMPER OPEN",",Z211"],["L02M035","Track Superv","MINI/DUAL MONITOR","MSFD-12FL2A DAMPER OPEN",",Z212"],["L02M036","Track Superv","MINI/DUAL MONITOR","MSFD-13FL2A DAMPER OPEN",",Z213"],["L02M037","Track Superv","MINI/DUAL MONITOR","MSFD-1FL2B DAMPER OPEN",",Z251"],["L02M038","Track Superv","MINI/DUAL MONITOR","MSFD-2FL2B DAMPER OPEN",",Z252"],["L02M039","Track Superv","MINI/DUAL MONITOR","MSFD-3FL2B DAMPER OPEN",",Z253"],["L02M040","Track Superv","MINI/DUAL MONITOR","MSFD-5FL2B DAMPER OPEN",",Z255"],["L02M041","Track Superv","MINI/DUAL MONITOR","MSFD-6FL2B DAMPER OPEN",",Z256"],["L02M042","Track Superv","MINI/DUAL MONITOR","MSFD-7FL2B DAMPER OPEN",",Z257"],["L02M043","Track Superv","MINI/DUAL MONITOR","MSFD-8FL2B DAMPER OPEN",",Z258"],["L02M044","Track Superv","MINI/DUAL MONITOR","MSFD-9FL2B DAMPER OPEN",",Z259"],["L02M045","Track Superv","MINI/DUAL MONITOR","MSFD-10FL2B DAMPER OPEN",",Z260"],["L02M046","Track Superv","MINI/DUAL MONITOR","MSFD-11FL2B DAMPER OPEN",",Z261"],["L02M047","Track Superv","MINI/DUAL MONITOR","MSFD-12FL2B DAMPER OPEN",",Z262"],["L02M048","Track Superv","MINI/DUAL MONITOR","MSFD-13FL2B DAMPER OPEN",",Z263"],["L02M049","Track Superv","MINI/DUAL MONITOR","MSFD-1FL7A DAMPER OPEN",",Z701"],["L02M050","Track Superv","MINI/DUAL MONITOR","MSFD-2FL7A DAMPER OPEN",",Z702"],["L02M051","Track Superv","MINI/DUAL MONITOR","MSFD-3FL7A DAMPER OPEN",",Z703"],["L02M052","Track Superv","MINI/DUAL MONITOR","MSFD-5FL7A DAMPER OPEN",",Z705"],["L02M053","Track Superv","MINI/DUAL MONITOR","MSFD-6FL7A DAMPER OPEN",",Z706"],["L02M054","Track Superv","MINI/DUAL MONITOR","MSFD-7FL7A DAMPER OPEN",",Z707"],["L02M055","Track Superv","MINI/DUAL MONITOR","MSFD-8FL7A DAMPER OPEN",",Z708"],["L02M056","Track Superv","MINI/DUAL MONITOR","MSFD-9FL7A DAMPER OPEN",",Z709"],["L02M057","Track Superv","MINI/DUAL MONITOR","MSFD-10FL7A DAMPER OPEN",",Z710"],["L02M058","Track Superv","MINI/DUAL MONITOR","MSFD-11FL7A DAMPER OPEN",",Z711"],["L02M059","Track Superv","MINI/DUAL MONITOR","MSFD-12FL7A DAMPER OPEN",",Z712"],["L02M060","Track Superv","MINI/DUAL MONITOR","MSFD-13FL7A DAMPER OPEN",",Z713"],["L02M061","Track Superv","MINI/DUAL MONITOR","MSFD-1FL7B DAMPER OPEN",",Z751"],["L02M062","Track Superv","MINI/DUAL MONITOR","MSFD-2FL7B DAMPER OPEN",",Z752"],["L02M063","Track Superv","MINI/DUAL MONITOR","MSFD-3FL7B DAMPER OPEN",",Z753"],["L02M064","Track Superv","MINI/DUAL MONITOR","MSFD-5FL7B DAMPER OPEN",",Z755"],["L02M065","Track Superv","MINI/DUAL MONITOR","MSFD-6FL7B DAMPER OPEN",",Z756"],["L02M066","Track Superv","MINI/DUAL MONITOR","MSFD-7FL7B DAMPER OPEN",",Z757"],["L02M067","Track Superv","MINI/DUAL MONITOR","MSFD-8FL7B DAMPER OPEN",",Z758"],["L02M068","Track Superv","MINI/DUAL MONITOR","MSFD-9FL7B DAMPER OPEN",",Z759"],["L02M069","Track Superv","MINI/DUAL MONITOR","MSFD-10FL7B DAMPER OPEN",",Z760"],["L02M070","Track Superv","MINI/DUAL MONITOR","MSFD-11FL7B DAMPER OPEN",",Z761"],["L02M071","Track Superv","MINI/DUAL MONITOR","MSFD-12FL7B DAMPER OPEN",",Z762"],["L02M072","Track Superv","MINI/DUAL MONITOR","MSFD-13FL7B DAMPER OPEN",",Z763"],["L02M074","Track Superv","MINI/DUAL MONITOR","MANUAL OVERRIDE",",Z99"],["L02M075","Relay","RELAY","Buzzer Control",",Z100"],["L03M001","Track Superv","MINI/DUAL MONITOR","MSFD-1FL7A CLOSE(S)",""],["L03M002","Track Superv","MINI/DUAL MONITOR","MSFD-1FL7A OPEN(S)",""],["L03M003","Relay","RELAY","MSFD-1FL7A CONTROL",",Z701,Z101,Z102"],["L03M004","Track Superv","MINI/DUAL MONITOR","MSFD-2FL7A CLOSE(S)",""],["L03M005","Track Superv","MINI/DUAL MONITOR","MSFD-2FL7A OPEN(S)",""],["L03M006","Relay","RELAY","MSFD-2FL7A CONTROL",",Z702,Z101,Z102,Z103"],["L03M007","Track Superv","MINI/DUAL MONITOR","MSFD-3FL7A CLOSE(S)",""],["L03M008","Track Superv","MINI/DUAL MONITOR","MSFD-3FL7A OPEN(S)",""],["L03M009","Relay","RELAY","MSFD-3FL7A CONTROL",",Z703,Z101,Z102,Z103,Z104"],["L03M010","Track Superv","MINI/DUAL MONITOR","MSFD-5FL7A CLOSE(S)",""],["L03M011","Track Superv","MINI/DUAL MONITOR","MSFD-5FL7A OPEN(S)",""],["L03M012","Relay","RELAY","MSFD-5FL7A CONTROL",",Z705"],["L03M013","Track Superv","MINI/DUAL MONITOR","MSFD-6FL7A CLOSE(S)",""],["L03M014","Track Superv","MINI/DUAL MONITOR","MSFD-6FL7A OPEN(S)",""],["L03M015","Relay","RELAY","MSFD-6FL7A CONTROL",",Z706,Z105,Z106,Z107"],["L03M016","Track Superv","MINI/DUAL MONITOR","MSFD-7FL7A CLOSE(S)",""],["L03M017","Track Superv","MINI/DUAL MONITOR","MSFD-7FL7A OPEN(S)",""],["L03M018","Relay","RELAY","MSFD-7FL7A CONTROL",",Z707,Z106,Z107,Z108"],["L03M019","Track Superv","MINI/DUAL MONITOR","MSFD-8FL7A CLOSE(S)",""],["L03M020","Track Superv","MINI/DUAL MONITOR","MSFD-8FL7A OPEN(S)",""],["L03M021","Relay","RELAY","MSFD-8FL7A CONTROL",",Z708,Z107,Z108,Z109"],["L03M022","Track Superv","MINI/DUAL MONITOR","MSFD-9FL7A CLOSE(S)",""],["L03M023","Track Superv","MINI/DUAL MONITOR","MSFD-9FL7A OPEN(S)",""],["L03M024","Relay","RELAY","MSFD-9FL7A CONTROL",",Z709"],["L03M025","Track Superv","MINI/DUAL MONITOR","MSFD-10FL7A CLOSE(S)",""],["L03M026","Track Superv","MINI/DUAL MONITOR","MSFD-10FL7A OPEN(S)",""],["L03M027","Relay","RELAY","MSFD-10FL7A CONTROL",",Z710"],["L03M028","Track Superv","MINI/DUAL MONITOR","MSFD-11FL7A CLOSE(S)",""],["L03M029","Track Superv","MINI/DUAL MONITOR","MSFD-11FL7A OPEN(S)",""],["L03M030","Relay","RELAY","MSFD-11FL7A CONTROL",",Z711,Z110,Z111,Z112,Z113"],["L03M031","Track Superv","MINI/DUAL MONITOR","MSFD-12FL7A CLOSE(S)",""],["L03M032","Track Superv","MINI/DUAL MONITOR","MSFD-12FL7A OPEN(S)",""],["L03M033","Relay","RELAY","MSFD-12FL7A CONTROL",",Z712,Z111,Z112,Z113"],["L03M034","Track Superv","MINI/DUAL MONITOR","MSFD-13FL7A CLOSE(S)",""],["L03M035","Track Superv","MINI/DUAL MONITOR","MSFD-13FL7A OPEN(S)",""],["L03M036","Relay","RELAY","MSFD-13FL7A CONTROL",",Z713,Z112,Z113"],["L03M037","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7A STOP",""],["L03M038","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7A RUNNING",""],["L03M039","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7A NO FLOW",""],["L03M040","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7A L1 POWER ON",""],["L03M041","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7A L2 POWER ON",""],["L03M042","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7A L3 POWER ON",""],["L03M043","Relay","RELAY","STANDBY SPF-RFL7A RUN CONTROL",",Z72"],["L03M044","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7A STOP",""],["L03M045","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7A RUNNING",",Z17"],["L03M046","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7A NO FLOW",""],["L03M047","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7A L1 POWER ON",""],["L03M048","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7A L2 POWER ON",""],["L03M049","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7A L3 POWER ON",""],["L03M050","Relay","RELAY","DUTY SPF-RFL7A RUN CONTROL",",ZL23"],["L03M051","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7A-01 L1 POWER ON",""],["L03M052","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7A-01 L2 POWER ON",""],["L03M053","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7A-01 L3 POWER ON",""],["L03M054","Relay","RELAY","STANDBY AFA-RFL7A-01 RUN CONTROL",",Z74"],["L03M055","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7A-01 STOP",""],["L03M056","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7A-01 RUNNING",""],["L03M057","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7A-01 NO FLOW",""],["L03M058","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7A-01 STOP",""],["L03M059","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7A-01 RUNNING",""],["L03M060","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7A-01 NO FLOW",""],["L03M061","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7A-01 L1 POWER ON",""],["L03M062","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7A-01 L2 POWER ON",""],["L03M063","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7A-01 L3 POWER ON",""],["L03M064","Relay","RELAY","DUTY AFA-RFL7A-01 RUN CONTROL",",Z73,Z200"],["L03M065","Track Superv","MINI/DUAL MONITOR","7A PANEL AUTO STATUS",""],["L03M066","Track Superv","MINI/DUAL MONITOR","7A PANEL MANUAL STATUS",",Z12,Z100"],["L03M067","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7A1 CLOSE STATUS",""],["L03M068","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7A1 OPEN STATUS",""],["L03M069","Relay","RELAY","MSFD-RFL7A1 CONTROL",",ZL17"],["L03M070","NC Sup T","MINI/DUAL MONITOR","SDRF-7A1 S/D TRIP",",Z83"],["L03M071","NC Sup T","MINI/DUAL MONITOR","SDRF-7A1 S/D FIRE",",Z83"],["L03M072","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7A2 CLOSE STATUS",""],["L03M073","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7A2 OPEN STATUS",""],["L03M074","Relay","RELAY","MSFD-RFL7A2 CONTROL",",ZL18"],["L03M075","NC Sup T","MINI/DUAL MONITOR","SDRF-7A2 S/D TRIP",",Z84"],["L03M076","NC Sup T","MINI/DUAL MONITOR","SDRF-7A2 S/D FIRE",",Z84"],["L03M077","Track Superv","MINI/DUAL MONITOR","MSFD-1FL7B CLOSE(S)",""],["L03M078","Track Superv","MINI/DUAL MONITOR","MSFD-1FL7B OPEN(S)",""],["L03M079","Relay","RELAY","MSFD-1FL7B CONTROL",",Z751,Z101,Z102"],["L03M080","Track Superv","MINI/DUAL MONITOR","MSFD-2FL7B CLOSE(S)",""],["L03M081","Track Superv","MINI/DUAL MONITOR","MSFD-2FL7B OPEN(S)",""],["L03M082","Relay","RELAY","MSFD-2FL7B CONTROL",",Z752,Z101,Z102,Z103"],["L03M083","Track Superv","MINI/DUAL MONITOR","MSFD-3FL7B CLOSE(S)",""],["L03M084","Track Superv","MINI/DUAL MONITOR","MSFD-3FL7B OPEN(S)",""],["L03M085","Relay","RELAY","MSFD-3FL7B CONTROL",",Z753,Z101,Z102,Z103,Z104"],["L03M086","Track Superv","MINI/DUAL MONITOR","MSFD-5FL7B CLOSE(S)",""],["L03M087","Track Superv","MINI/DUAL MONITOR","MSFD-5FL7B OPEN(S)",""],["L03M088","Relay","RELAY","MSFD-5FL7B CONTROL",",Z755"],["L03M089","Track Superv","MINI/DUAL MONITOR","MSFD-6FL7B CLOSE(S)",""],["L03M090","Track Superv","MINI/DUAL MONITOR","MSFD-6FL7B OPEN(S)",""],["L03M091","Relay","RELAY","MSFD-6FL7B CONTROL",",Z756,Z105,Z106,Z107"],["L03M092","Track Superv","MINI/DUAL MONITOR","MSFD-7FL7B CLOSE(S)",""],["L03M093","Track Superv","MINI/DUAL MONITOR","MSFD-7FL7B OPEN(S)",""],["L03M094","Relay","RELAY","MSFD-7FL7B CONTROL",",Z757,Z106,Z107,Z108"],["L03M095","Track Superv","MINI/DUAL MONITOR","MSFD-8FL7B CLOSE(S)",""],["L03M096","Track Superv","MINI/DUAL MONITOR","MSFD-8FL7B OPEN(S)",""],["L03M097","Relay","RELAY","MSFD-8FL7B CONTROL",",Z758,Z107,Z108,Z109"],["L03M098","Track Superv","MINI/DUAL MONITOR","MSFD-9FL7B CLOSE(S)",""],["L03M099","Track Superv","MINI/DUAL MONITOR","MSFD-9FL7B OPEN(S)",""],["L03M100","Relay","RELAY","MSFD-9FL7B CONTROL",",Z759"],["L03M101","Track Superv","MINI/DUAL MONITOR","MSFD-10FL7B CLOSE(S)",""],["L03M102","Track Superv","MINI/DUAL MONITOR","MSFD-10FL7B OPEN(S)",""],["L03M103","Relay","RELAY","MSFD-10FL7B CONTROL",",Z760"],["L03M104","Track Superv","MINI/DUAL MONITOR","MSFD-11FL7B CLOSE(S)",""],["L03M105","Track Superv","MINI/DUAL MONITOR","MSFD-11FL7B OPEN(S)",""],["L03M106","Relay","RELAY","MSFD-11FL7B CONTROL",",Z761,Z110,Z111,Z112,Z113"],["L03M107","Track Superv","MINI/DUAL MONITOR","MSFD-12FL7B CLOSE(S)",""],["L03M108","Track Superv","MINI/DUAL MONITOR","MSFD-12FL7B OPEN(S)",""],["L03M109","Relay","RELAY","MSFD-12FL7B CONTROL",",Z762,Z111,Z112,Z113"],["L03M110","Track Superv","MINI/DUAL MONITOR","MSFD-13FL7B CLOSE(S)",""],["L03M111","Track Superv","MINI/DUAL MONITOR","MSFD-13FL7B OPEN(S)",""],["L03M112","Relay","RELAY","MSFD-13FL7B CONTROL",",Z763,Z112,Z113"],["L03M113","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7B STOP",""],["L03M114","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7B RUNNING",""],["L03M115","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7B NO FLOW",""],["L03M116","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7B L1 POWER ON",""],["L03M117","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7B L2 POWER ON",""],["L03M118","Track Superv","MINI/DUAL MONITOR","STANDBY SPF-RFL7B L3 POWER ON",""],["L03M119","Relay","RELAY","STANDBY SPF-RFL7B RUN CONTROL",",Z76"],["L03M120","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7B STOP",""],["L03M121","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7B RUNNING",",Z18"],["L03M122","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7B NO FLOW",""],["L03M123","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7B L1 POWER ON",""],["L03M124","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7B L2 POWER ON",""],["L03M125","Track Superv","MINI/DUAL MONITOR","DUTY SPF-RFL7B L3 POWER ON",""],["L03M126","Relay","RELAY","DUTY SPF-RFL7B RUN CONTROL",",ZL24"],["L03M127","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7B-01 L1 POWER ON",""],["L03M128","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7B-01 L2 POWER ON",""],["L03M129","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7B-01 L3 POWER ON",""],["L03M130","Relay","RELAY","STANDBY AFA-RFL7B-01 RUN CONTROL",",Z78"],["L03M131","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7B-01 STOP",""],["L03M132","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7B-01 RUNNING",""],["L03M133","Track Superv","MINI/DUAL MONITOR","STANDBY AFA-RFL7B-01 NO FLOW",""],["L03M134","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7B-01 STOP",""],["L03M135","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7B-01 RUNNING",""],["L03M136","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7B-01 NO FLOW",""],["L03M137","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7B-01 L1 POWER ON",""],["L03M138","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7B-01 L2 POWER ON",""],["L03M139","Track Superv","MINI/DUAL MONITOR","DUTY AFA-RFL7B-01 L3 POWER ON",""],["L03M140","Relay","RELAY","DUTY AFA-RFL7B-01 RUN CONTROL",",Z77,Z200"],["L03M141","Track Superv","MINI/DUAL MONITOR","7B PANEL AUTO STATUS",""],["L03M142","Track Superv","MINI/DUAL MONITOR","7B PANEL MANUAL STATUS",",Z13,Z100"],["L03M143","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7B1 CLOSE STATUS",""],["L03M144","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7B1 OPEN STATUS",""],["L03M145","Relay","RELAY","MSFD-RFL7B1 CONTROL",",ZL19"],["L03M146","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7B2 CLOSE STATUS",""],["L03M147","Track Superv","MINI/DUAL MONITOR","MSFD-RFL7B2 OPEN STATUS",""],["L03M148","Relay","RELAY","MSFD-RFL7B2 CONTROL",",ZL20"],["L03M149","NC Sup T","MINI/DUAL MONITOR","SDRF-7B1 S/D TRIP",",Z85"],["L03M150","NC Sup T","MINI/DUAL MONITOR","SDRF-7B1 S/D FIRE",",Z85"],["L03M151","NC Sup T","MINI/DUAL MONITOR","SDRF-7B2 S/D TRIP",",Z86"],["L03M152","NC Sup T","MINI/DUAL MONITOR","SDRF-7B2 S/D FIRE",",Z86"],["L03M153","Relay","RELAY","GF 7B man. override CONTROL",",Z99"],["L03M154","Relay","RELAY","GF 7A man. Override CONTROL",",Z99"],["L03M155","Track Superv","MINI/DUAL MONITOR","MOD-RFL7A1 CLOSED",""],["L03M156","Track Superv","MINI/DUAL MONITOR","MOD-RFL7B1 CLOSED",""],["L04M001","Relay","RELAY","EXF-GFL01 CONTROL",",Z901,Z900"],["L04M002","NC Sup T","MINI/DUAL MONITOR","EXF-GFL01 S/D TRIP",",Z901"],["L04M003","NC Sup T","MINI/DUAL MONITOR","EXF-GFL01 S/D FIRE",",Z901"],["L04M007","Relay","RELAY","EXF-GFL09 CONTROL",",Z901,Z900"],["L04M008","NC Sup T","MINI/DUAL MONITOR","EXF-GFL09 S/D TRIP",",Z901"],["L04M009","NC Sup T","MINI/DUAL MONITOR","EXF-GFL09 S/D FIRE",",Z901"],["L04M010","Relay","RELAY","EXF-GFL08 CONTROL",",Z901,Z900"],["L04M011","NC Sup T","MINI/DUAL MONITOR","EXF-GFL08 S/D TRIP",",Z901"],["L04M012","NC Sup T","MINI/DUAL MONITOR","EXF-GFL08 S/D FIRE",",Z901"],["L04M013","Relay","RELAY","EXF-1FL05 CONTROL",",Z902,Z900"],["L04M014","NC Sup T","MINI/DUAL MONITOR","EXF-1FL05 S/D TRIP",",Z902"],["L04M015","NC Sup T","MINI/DUAL MONITOR","EXF-1FL05 S/D FIRE",",Z902"],["L04M016","Relay","RELAY","EXF-1FL07 CONTROL",",Z902,Z900"],["L04M017","NC Sup T","MINI/DUAL MONITOR","EXF-1FL07 S/D TRIP",",Z902"],["L04M018","NC Sup T","MINI/DUAL MONITOR","EXF-1FL07 S/D FIRE",",Z902"],["L04M019","Relay","RELAY","EXF-1FL15 CONTROL",",Z902,Z903,Z900"],["L04M020","NC Sup T","MINI/DUAL MONITOR","EXF-1FL15 S/D TRIP",",Z902,Z903"],["L04M021","NC Sup T","MINI/DUAL MONITOR","EXF-1FL15 S/D FIRE",",Z902,Z903"],["L04M022","Relay","RELAY","EXF-2FL09 CONTROL",",Z903,Z900"],["L04M023","NC Sup T","MINI/DUAL MONITOR","EXF-2FL09 S/D TRIP",",Z903"],["L04M024","NC Sup T","MINI/DUAL MONITOR","EXF-2FL09 S/D FIRE",",Z903"],["L04M025","Relay","RELAY","EXF-2FL10 CONTROL",",Z903,Z900"],["L04M026","NC Sup T","MINI/DUAL MONITOR","EXF-2FL10 S/D TRIP",",Z903"],["L04M027","NC Sup T","MINI/DUAL MONITOR","EXF-2FL10 S/D FIRE",",Z903"],["L04M028","Relay","RELAY","EXF-2FL13 CONTROL",",Z903,Z904,Z900"],["L04M029","NC Sup T","MINI/DUAL MONITOR","EXF-2FL13 S/D TRIP",",Z903,Z904"],["L04M030","NC Sup T","MINI/DUAL MONITOR","EXF-2FL13 S/D FIRE",",Z903,Z904"],["L04M031","Relay","RELAY","EXF-3FL09 CONTROL",",Z904,Z900"],["L04M032","NC Sup T","MINI/DUAL MONITOR","EXF-3FL09 S/D TRIP",",Z904"],["L04M033","NC Sup T","MINI/DUAL MONITOR","EXF-3FL09 S/D FIRE",",Z904"],["L04M034","Relay","RELAY","EXF-3FL10 CONTROL",",Z904,Z900"],["L04M035","NC Sup T","MINI/DUAL MONITOR","EXF-3FL10 S/D TRIP",",Z904"],["L04M036","NC Sup T","MINI/DUAL MONITOR","EXF-3FL10 S/D FIRE",",Z904"],["L04M037","Relay","RELAY","EXF-4FL03 CONTROL",",Z905,Z900"],["L04M038","NC Sup T","MINI/DUAL MONITOR","EXF-4FL03 S/D TRIP",",Z905"],["L04M039","NC Sup T","MINI/DUAL MONITOR","EXF-4FL03 S/D FIRE",",Z905"],["L04M040","Relay","RELAY","EXF-4FL04 CONTROL",",Z905,Z900"],["L04M041","NC Sup T","MINI/DUAL MONITOR","EXF-4FL04 S/D TRIP",",Z905"],["L04M042","NC Sup T","MINI/DUAL MONITOR","EXF-4FL04 S/D FIRE",",Z905"],["L04M043","Relay","RELAY","EXF-4FL08 CONTROL",",Z905,Z906,Z900"],["L04M044","NC Sup T","MINI/DUAL MONITOR","EXF-4FL08 S/D TRIP",",Z905,Z906"],["L04M045","NC Sup T","MINI/DUAL MONITOR","EXF-4FL08 S/D FIRE",",Z905,Z906"],["L04M046","Relay","RELAY","EXF-5FL03 CONTROL",",Z906,Z900"],["L04M047","NC Sup T","MINI/DUAL MONITOR","EXF-5FL03 S/D TRIP",",Z906"],["L04M048","NC Sup T","MINI/DUAL MONITOR","EXF-5FL03 S/D FIRE",",Z906"],["L04M049","Relay","RELAY","EXF-5FL04 CONTROL",",Z906,Z900"],["L04M050","NC Sup T","MINI/DUAL MONITOR","EXF-5FL04 S/D TRIP",",Z906"],["L04M051","NC Sup T","MINI/DUAL MONITOR","EXF-5FL04 S/D FIRE",",Z906"],["L04M052","Relay","RELAY","EXF-5FL12 CONTROL",",Z906,Z907,Z900"],["L04M053","NC Sup T","MINI/DUAL MONITOR","EXF-5FL12 S/D TRIP",",Z906,Z907"],["L04M054","NC Sup T","MINI/DUAL MONITOR","EXF-5FL12 S/D FIRE",",Z906,Z907"],["L04M055","Relay","RELAY","EXF-6FL03 CONTROL",",Z907,Z900"],["L04M056","NC Sup T","MINI/DUAL MONITOR","EXF-6FL03 S/D TRIP",",Z907"],["L04M057","NC Sup T","MINI/DUAL MONITOR","EXF-6FL03 S/D FIRE",",Z907"],["L04M058","Relay","RELAY","EXF-6FL04 CONTROL",",Z907,Z900"],["L04M059","NC Sup T","MINI/DUAL MONITOR","EXF-6FL04 S/D TRIP",",Z907"],["L04M060","NC Sup T","MINI/DUAL MONITOR","EXF-6FL04 S/D FIRE",",Z907"],["L04M061","Relay","RELAY","EXF-6FL12 CONTROL",",Z907,Z908,Z900"],["L04M062","NC Sup T","MINI/DUAL MONITOR","EXF-6FL12 S/D TRIP",",Z907,Z908"],["L04M063","NC Sup T","MINI/DUAL MONITOR","EXF-6FL12 S/D FIRE",",Z907,Z908"],["L04M064","Relay","RELAY","EXF-7FL03 CONTROL",",Z908,Z900"],["L04M065","NC Sup T","MINI/DUAL MONITOR","EXF-7FL03 S/D TRIP",",Z908"],["L04M066","NC Sup T","MINI/DUAL MONITOR","EXF-7FL03 S/D FIRE",",Z908"],["L04M067","Relay","RELAY","EXF-7FL04 CONTROL",",Z908,Z900"],["L04M068","NC Sup T","MINI/DUAL MONITOR","EXF-7FL04 S/D TRIP",",Z908"],["L04M069","NC Sup T","MINI/DUAL MONITOR","EXF-7FL04 S/D FIRE",",Z908"],["L04M070","Relay","RELAY","EXF-7FL12 CONTROL",",Z908,Z909,Z900"],["L04M071","NC Sup T","MINI/DUAL MONITOR","EXF-7FL12 S/D TRIP",",Z908,Z909"],["L04M072","NC Sup T","MINI/DUAL MONITOR","EXF-7FL12 S/D FIRE",",Z908,Z909"],["L04M073","Relay","RELAY","EXF-8FL03 CONTROL",",Z909,Z900"],["L04M074","NC Sup T","MINI/DUAL MONITOR","EXF-8FL03 S/D TRIP",",Z909"],["L04M075","NC Sup T","MINI/DUAL MONITOR","EXF-8FL03 S/D FIRE",",Z909"],["L04M076","Relay","RELAY","EXF-8FL04 CONTROL",",Z909,Z900"],["L04M077","NC Sup T","MINI/DUAL MONITOR","EXF-8FL04 S/D TRIP",",Z909"],["L04M078","NC Sup T","MINI/DUAL MONITOR","EXF-8FL04 S/D FIRE",",Z909"],["L04M079","Relay","RELAY","EXF-8FL12 CONTROL",",Z909,Z910,Z900"],["L04M080","NC Sup T","MINI/DUAL MONITOR","EXF-8FL12 S/D TRIP",",Z909,Z910"],["L04M081","NC Sup T","MINI/DUAL MONITOR","EXF-8FL12 S/D FIRE",",Z909,Z910"],["L04M082","Relay","RELAY","EXF-9FL03 CONTROL",",Z910,Z900"],["L04M083","NC Sup T","MINI/DUAL MONITOR","EXF-9FL03 S/D TRIP",",Z910"],["L04M084","NC Sup T","MINI/DUAL MONITOR","EXF-9FL03 S/D FIRE",",Z910"],["L04M085","Relay","RELAY","EXF-9FL04 CONTROL",",Z910,Z900"],["L04M086","NC Sup T","MINI/DUAL MONITOR","EXF-9FL04 S/D TRIP",",Z910"],["L04M087","NC Sup T","MINI/DUAL MONITOR","EXF-9FL04 S/D FIRE",",Z910"],["L04M088","Relay","RELAY","EXF-9FL12 CONTROL",",Z910,Z911,Z900"],["L04M089","NC Sup T","MINI/DUAL MONITOR","EXF-9FL12 S/D TRIP",",Z910,Z911"],["L04M090","NC Sup T","MINI/DUAL MONITOR","EXF-9FL12 S/D FIRE",",Z910,Z911"],["L04M091","Relay","RELAY","EXF-10FL03 CONTROL",",Z911,Z900"],["L04M092","NC Sup T","MINI/DUAL MONITOR","EXF-10FL03 S/D TRIP",",Z911"],["L04M093","NC Sup T","MINI/DUAL MONITOR","EXF-10FL03 S/D FIRE",",Z911"],["L04M094","Relay","RELAY","EXF-10FL04 CONTROL",",Z911,Z900"],["L04M095","NC Sup T","MINI/DUAL MONITOR","EXF-10FL04 S/D TRIP",",Z911"],["L04M096","NC Sup T","MINI/DUAL MONITOR","EXF-10FL04 S/D FIRE",",Z911"],["L04M097","Relay","RELAY","PAU-11L03 CONTROL",",Z914"],["L04M098","Relay","RELAY","PAU-12L03 CONTROL",",Z916"],["L04M099","Relay","RELAY","PAU-13L03 CONTROL",",Z918"],["L04M100","Track Superv","MINI/DUAL MONITOR","VAC MANUAL OVERRIDE",",Z900"],["L04M101","Relay","RELAY","2A PANEL MANUAL LAMP",",Z10"],["L04M102","Relay","RELAY","2B PANEL MANUAL LAMP",",Z11"],["L04M103","Relay","RELAY","7A PANEL MANUAL LAMP",",Z12"],["L04M104","Relay","RELAY","7B PANEL MANUAL LAMP",",Z13"],["L05M001","Relay","RELAY","EXF-01FL14 CONTROL",",Z902,Z903,Z900"],["L05M002","NC Sup T","MINI/DUAL MONITOR","EXF-01FL14 S/D TRIP",",Z902,Z903"],["L05M003","NC Sup T","MINI/DUAL MONITOR","EXF-01FL14 S/D FIRE",",Z902,Z903"],["L05M004","Relay","RELAY","EXF-02FL12 CONTROL",",Z903,Z904,Z900"],["L05M005","NC Sup T","MINI/DUAL MONITOR","EXF-02FL12 S/D TRIP",",Z903,Z904"],["L05M006","NC Sup T","MINI/DUAL MONITOR","EXF-02FL12 S/D FIRE",",Z903,Z904"],["L05M007","Relay","RELAY","EXF-04FL07 CONTROL",",Z905,Z906,Z900"],["L05M008","NC Sup T","MINI/DUAL MONITOR","EXF-04FL07 S/D TRIP",",Z905,Z906"],["L05M009","NC Sup T","MINI/DUAL MONITOR","EXF-04FL07 S/D FIRE",",Z905,Z906"],["L05M010","Relay","RELAY","EXF-05FL11 CONTROL",",Z906,Z907,Z900"],["L05M011","NC Sup T","MINI/DUAL MONITOR","EXF-05FL11 S/D TRIP",",Z906,Z907"],["L05M012","NC Sup T","MINI/DUAL MONITOR","EXF-05FL11 S/D FIRE",",Z906,Z907"],["L05M013","Relay","RELAY","EXF-06FL11 CONTROL",",Z907,Z908,Z900"],["L05M014","NC Sup T","MINI/DUAL MONITOR","EXF-06FL11 S/D TRIP",",Z907,Z908"],["L05M015","NC Sup T","MINI/DUAL MONITOR","EXF-06FL11 S/D FIRE",",Z907,Z908"],["L05M016","Relay","RELAY","EXF-07FL11 CONTROL",",Z908,Z909,Z900"],["L05M017","NC Sup T","MINI/DUAL MONITOR","EXF-07FL11 S/D TRIP",",Z908,Z909"],["L05M018","NC Sup T","MINI/DUAL MONITOR","EXF-07FL11 S/D FIRE",",Z908,Z909"],["L05M019","Relay","RELAY","EXF-08FL11 CONTROL",",Z909,Z910,Z900"],["L05M020","NC Sup T","MINI/DUAL MONITOR","EXF-08FL11 S/D TRIP",",Z909,Z910"],["L05M021","NC Sup T","MINI/DUAL MONITOR","EXF-08FL11 S/D FIRE",",Z909,Z910"],["L05M022","Relay","RELAY","EXF-09FL11 CONTROL",",Z910,Z911,Z900"],["L05M023","NC Sup T","MINI/DUAL MONITOR","EXF-09FL11 S/D TRIP",",Z910,Z911"],["L05M024","NC Sup T","MINI/DUAL MONITOR","EXF-09FL11 S/D FIRE",",Z910,Z911"],["L05M025","Relay","RELAY","PAU-11L01 CONTROL",",Z913"],["L05M026","Relay","RELAY","PAU-12L01 CONTROL",",Z915"],["L05M027","Relay","RELAY","PAU-13L01 CONTROL",",Z917"],["L05M028","Relay","RELAY","FAF-RFL04 CONTROL",",Z913,Z915,Z917"],["L05M029","Relay","RELAY","EXF-RFL12 CONTROL",",Z912,Z900"],["L05M030","NC Sup T","MINI/DUAL MONITOR","EXF-RFL12 S/D TRIP",",Z912"],["L05M031","NC Sup T","MINI/DUAL MONITOR","EXF-RFL12 S/D FIRE",",Z912"],["L05M032","Relay","RELAY","EXF-RFL14 CONTROL",",Z912,Z900"],["L05M033","NC Sup T","MINI/DUAL MONITOR","EXF-RFL14 S/D TRIP",",Z912"],["L05M034","NC Sup T","MINI/DUAL MONITOR","EXF-RFL14 S/D FIRE",",Z912"],["L05M035","Relay","RELAY","EXF-RFL13 CONTROL",",Z912,Z900"],["L05M036","NC Sup T","MINI/DUAL MONITOR","EXF-RFL13 S/D TRIP",",Z912"],["L05M037","NC Sup T","MINI/DUAL MONITOR","EXF-RFL13 S/D FIRE",",Z912"],["L05M038","Relay","RELAY","FAF-RFL06 CONTROL",",Z913,Z915,Z917"],["L05M039","Relay","RELAY","FAF-RFL05 CONTROL",",Z913,Z915,Z917"],["L05M040","Relay","RELAY","EXF-RFL15 CONTROL",",Z912,Z900"],["L05M041","NC Sup T","MINI/DUAL MONITOR","EXF-RFL15 S/D TRIP",",Z912"],["L05M042","NC Sup T","MINI/DUAL MONITOR","EXF-RFL15 S/D FIRE",",Z912"],["L05M043","Relay","RELAY","FAF-RFL07 CONTROL",",Z914,Z916,Z918"],["L05M044","Relay","RELAY","EXF-RFL17 CONTROL",",Z912,Z900"],["L05M045","NC Sup T","MINI/DUAL MONITOR","EXF-RFL17 S/D TRIP",",Z912"],["L05M046","NC Sup T","MINI/DUAL MONITOR","EXF-RFL17 S/D FIRE",",Z912"],["L05M047","Relay","RELAY","EXF-RFL16 CONTROL",",Z912,Z900"],["L05M048","NC Sup T","MINI/DUAL MONITOR","EXF-RFL16 S/D TRIP",",Z912"],["L05M049","NC Sup T","MINI/DUAL MONITOR","EXF-RFL16 S/D FIRE",",Z912"],["L05M050","Relay","RELAY","FAF-RFL09 CONTROL",",Z914,Z916,Z918"],["L05M051","Relay","RELAY","FAF-RFL08 CONTROL",",Z914,Z916,Z918"],["L05M052","Relay","RELAY","EXF-GFL17 CONTROL",",Z901,Z902,Z900"],["L05M053","NC Sup T","MINI/DUAL MONITOR","EXF-GFL17 S/D TRIP",",Z901,Z902"],["L05M054","NC Sup T","MINI/DUAL MONITOR","EXF-GFL17 S/D FIRE",",Z901,Z902"],["L06M001","Relay","RELAY","EXF-GFL15 CONTROL",",Z901,Z900"],["L06M002","NC Sup T","MINI/DUAL MONITOR","EXF-GFL15 S/D TRIP",",Z901"],["L06M003","NC Sup T","MINI/DUAL MONITOR","EXF-GFL15 S/D FIRE",",Z901"],["L06M004","Relay","RELAY","EXF-01L08 CONTROL",",Z902,Z900"],["L06M005","NC Sup T","MINI/DUAL MONITOR","EXF-01L08 S/D TRIP",",Z902"],["L06M006","NC Sup T","MINI/DUAL MONITOR","EXF-01L08 S/D FIRE",",Z902"],["L06M007","Relay","RELAY","EXF-01L11 CONTROL",",Z902,Z900"],["L06M008","NC Sup T","MINI/DUAL MONITOR","EXF-01L11 S/D TRIP",",Z902"],["L06M009","NC Sup T","MINI/DUAL MONITOR","EXF-01L11 S/D FIRE",",Z902"],["L06M010","Relay","RELAY","EXF-02L03 CONTROL",",Z903,Z900"],["L06M011","NC Sup T","MINI/DUAL MONITOR","EXF-02L03 S/D TRIP",",Z903"],["L06M012","NC Sup T","MINI/DUAL MONITOR","EXF-02L03 S/D FIRE",",Z903"],["L06M013","Relay","RELAY","EXF-02L06 CONTROL",",Z903,Z900"],["L06M014","NC Sup T","MINI/DUAL MONITOR","EXF-02L06 S/D TRIP",",Z903"],["L06M015","NC Sup T","MINI/DUAL MONITOR","EXF-02L06 S/D FIRE",",Z903"],["L06M016","Relay","RELAY","EXF-03L03 CONTROL",",Z904,Z900"],["L06M017","NC Sup T","MINI/DUAL MONITOR","EXF-03L03 S/D TRIP",",Z904"],["L06M018","NC Sup T","MINI/DUAL MONITOR","EXF-03L03 S/D FIRE",",Z904"],["L06M019","Relay","RELAY","EXF-03L06 CONTROL",",Z904,Z900"],["L06M020","NC Sup T","MINI/DUAL MONITOR","EXF-03L06 S/D TRIP",",Z904"],["L06M021","NC Sup T","MINI/DUAL MONITOR","EXF-03L06 S/D FIRE",",Z904"],["L06M022","Relay","RELAY","EXF-04L03 CONTROL",",Z905,Z900"],["L06M023","NC Sup T","MINI/DUAL MONITOR","EXF-04L03 S/D TRIP",",Z905"],["L06M024","NC Sup T","MINI/DUAL MONITOR","EXF-04L03 S/D FIRE",",Z905"],["L06M025","Relay","RELAY","EXF-04L06 CONTROL",",Z905,Z900"],["L06M026","NC Sup T","MINI/DUAL MONITOR","EXF-04L06 S/D TRIP",",Z905"],["L06M027","NC Sup T","MINI/DUAL MONITOR","EXF-04L06 S/D FIRE",",Z905"],["L06M028","Relay","RELAY","EXF-05L05 CONTROL",",Z906,Z900"],["L06M029","NC Sup T","MINI/DUAL MONITOR","EXF-05L05 S/D TRIP",",Z906"],["L06M030","NC Sup T","MINI/DUAL MONITOR","EXF-05L05 S/D FIRE",",Z906"],["L06M031","Relay","RELAY","EXF-05L08 CONTROL",",Z906,Z900"],["L06M032","NC Sup T","MINI/DUAL MONITOR","EXF-05L08 S/D TRIP",",Z906"],["L06M033","NC Sup T","MINI/DUAL MONITOR","EXF-05L08 S/D FIRE",",Z906"],["L06M034","Relay","RELAY","EXF-06L05 CONTROL",",Z907,Z900"],["L06M035","NC Sup T","MINI/DUAL MONITOR","EXF-06L05 S/D TRIP",",Z907"],["L06M036","NC Sup T","MINI/DUAL MONITOR","EXF-06L05 S/D FIRE",",Z907"],["L06M037","Relay","RELAY","EXF-06L08 CONTROL",",Z907,Z900"],["L06M038","NC Sup T","MINI/DUAL MONITOR","EXF-06L08 S/D TRIP",",Z907"],["L06M039","NC Sup T","MINI/DUAL MONITOR","EXF-06L08 S/D FIRE",",Z907"],["L06M040","Relay","RELAY","EXF-07L05 CONTROL",",Z908,Z900"],["L06M041","NC Sup T","MINI/DUAL MONITOR","EXF-07L05 S/D TRIP",",Z908"],["L06M042","NC Sup T","MINI/DUAL MONITOR","EXF-07L05 S/D FIRE",",Z908"],["L06M043","Relay","RELAY","EXF-07L08 CONTROL",",Z908,Z900"],["L06M044","NC Sup T","MINI/DUAL MONITOR","EXF-07L08 S/D TRIP",",Z908"],["L06M045","NC Sup T","MINI/DUAL MONITOR","EXF-07L08 S/D FIRE",",Z908"],["L06M046","Relay","RELAY","EXF-08L05 CONTROL",",Z909,Z900"],["L06M047","NC Sup T","MINI/DUAL MONITOR","EXF-08L05 S/D TRIP",",Z909"],["L06M048","NC Sup T","MINI/DUAL MONITOR","EXF-08L05 S/D FIRE",",Z909"],["L06M049","Relay","RELAY","EXF-08L08 CONTROL",",Z909,Z900"],["L06M050","NC Sup T","MINI/DUAL MONITOR","EXF-08L08 S/D TRIP",",Z909"],["L06M051","NC Sup T","MINI/DUAL MONITOR","EXF-08L08 S/D FIRE",",Z909"],["L06M052","Relay","RELAY","EXF-09L05 CONTROL",",Z910,Z900"],["L06M053","NC Sup T","MINI/DUAL MONITOR","EXF-09L05 S/D TRIP",",Z910"],["L06M054","NC Sup T","MINI/DUAL MONITOR","EXF-09L05 S/D FIRE",",Z910"],["L06M055","Relay","RELAY","EXF-09L08 CONTROL",",Z910,Z900"],["L06M056","NC Sup T","MINI/DUAL MONITOR","EXF-09L08 S/D TRIP",",Z910"],["L06M057","NC Sup T","MINI/DUAL MONITOR","EXF-09L08 S/D FIRE",",Z910"],["L06M058","Relay","RELAY","EXF-10L05 CONTROL",",Z910,Z900"],["L06M059","NC Sup T","MINI/DUAL MONITOR","EXF-10L05 S/D TRIP",",Z911"],["L06M060","NC Sup T","MINI/DUAL MONITOR","EXF-10L05 S/D FIRE",",Z911"],["L06M061","Relay","RELAY","EXF-10L08 CONTROL",",Z911,Z900"],["L06M062","NC Sup T","MINI/DUAL MONITOR","EXF-10L08 S/D TRIP",",Z911"],["L06M063","NC Sup T","MINI/DUAL MONITOR","EXF-10L08 S/D FIRE",",Z911"],["L06M064","Track Superv","MINI/DUAL MONITOR","EXF-11L01 FLOW STATU",",Z913"],["L06M067","Track Superv","MINI/DUAL MONITOR","EXF-11L02 FLOW STATU",",Z914"],["L06M068","Relay","RELAY","PAU-11L02 CONTROL",",Z913"],["L06M069","Relay","RELAY","PAU-11L04 CONTROL",",Z914"],["L06M070","Track Superv","MINI/DUAL MONITOR","EXF-12L01 FLOW STATU",",Z915"],["L06M073","Track Superv","MINI/DUAL MONITOR","EXF-12L02 FLOW STATU",",Z916"],["L06M074","Relay","RELAY","PAU-12L02 CONTROL",",Z915"],["L06M075","Relay","RELAY","PAU-12L04 CONTROL",",Z916"],["L06M076","Track Superv","MINI/DUAL MONITOR","EXF-13L01 FLOW STATU",",Z917"],["L06M079","Track Superv","MINI/DUAL MONITOR","EXF-13L02 FLOW STATU",",Z918"],["L06M080","Relay","RELAY","PAU-13L02 CONTROL",",Z917"],["L06M081","Relay","RELAY","PAU-13L04 CONTROL",",Z918"],["L07M001","Track Superv","MINI/DUAL MONITOR","1/F FIRE",",Z101,Z200"],["L07M002","Track Superv","MINI/DUAL MONITOR","2/F FIRE",",Z102,Z200"],["L07M003","Track Superv","MINI/DUAL MONITOR","7/F FIRE",",Z107,Z200"],["L07M004","Track Superv","MINI/DUAL MONITOR","12/F FIRE",",Z112,Z200"],["L07M005","Track Superv","MINI/DUAL MONITOR","13/F FIRE",",Z113,Z200"]],"D":[["Loop A","L01D001","MSFD-1FL2A CLOSE(S)","MJ"],["Loop A","L01D002","MSFD-1FL2A OPEN(S)","MJ"],["Loop A","L01D003","MSFD-1FL2A CONTROL","CJ"],["Loop A","L01D004","MSFD-2FL2A CLOSE(S)","MJ"],["Loop A","L01D005","MSFD-2FL2A OPEN(S)","MJ"],["Loop A","L01D006","MSFD-2FL2A CONTROL","CJ"],["Loop A","L01D007","MSFD-3FL2A CLOSE(S)","MJ"],["Loop A","L01D008","MSFD-3FL2A OPEN(S)","MJ"],["Loop A","L01D009","MSFD-3FL2A CONTROL","CJ"],["Loop A","L01D010","MSFD-5FL2A CLOSE(S)","MJ"],["Loop A","L01D011","MSFD-5FL2A OPEN(S)","MJ"],["Loop A","L01D012","MSFD-5FL2A CONTROL","CJ"],["Loop A","L01D013","MSFD-6FL2A CLOSE(S)","MJ"],["Loop A","L01D014","MSFD-6FL2A OPEN(S)","MJ"],["Loop A","L01D015","MSFD-6FL2A CONTROL","CJ"],["Loop A","L01D016","MSFD-7FL2A CLOSE(S)","MJ"],["Loop A","L01D017","MSFD-7FL2A OPEN(S)","MJ"],["Loop A","L01D018","MSFD-7FL2A CONTROL","CJ"],["Loop A","L01D019","MSFD-8FL2A CLOSE(S)","MJ"],["Loop A","L01D020","MSFD-8FL2A OPEN(S)","MJ"],["Loop A","L01D021","MSFD-8FL2A CONTROL","CJ"],["Loop A","L01D022","MSFD-9FL2A CLOSE(S)","MJ"],["Loop A","L01D023","MSFD-9FL2A OPEN(S)","MJ"],["Loop A","L01D024","MSFD-9FL2A CONTROL","CJ"],["Loop A","L01D025","MSFD-10FL2A CLOSE(S)","MJ"],["Loop A","L01D026","MSFD-10FL2A OPEN(S)","MJ"],["Loop A","L01D027","MSFD-10FL2A CONTROL","CJ"],["Loop A","L01D028","MSFD-11FL2A CLOSE(S)","MJ"],["Loop A","L01D029","MSFD-11FL2A OPEN(S)","MJ"],["Loop A","L01D030","MSFD-11FL2A CONTROL","CJ"],["Loop A","L01D031","MSFD-12FL2A CLOSE(S)","MJ"],["Loop A","L01D032","MSFD-12FL2A OPEN(S)","MJ"],["Loop A","L01D033","MSFD-12FL2A CONTROL","CJ"],["Loop A","L01D034","MSFD-13FL2A CLOSE(S)","MJ"],["Loop A","L01D035","MSFD-13FL2A OPEN(S)","MJ"],["Loop A","L01D036","MSFD-13FL2A CONTROL","CJ"],["Loop A","L01D037","STANDBY SPF-RFL2A STOP STATUS","MJ"],["Loop A","L01D038","STANDBY SPF-RFL2A RUNNING STATUS","MJ"],["Loop A","L01D039","STANDBY SPF-RFL2A NO FLOW STATUS","MJ"],["Loop A","L01D040","STANDBY SPF-RFL2A L1 POWER STATUS","MJ"],["Loop A","L01D041","STANDBY SPF-RFL2A L2 POWER STATUS","MJ"],["Loop A","L01D042","STANDBY SPF-RFL2A L3 POWER STATUS","MJ"],["Loop A","L01D043","STANDBY SPF-RFL2A RUN CONTROL","CJ"],["Loop A","L01D044","DUTY SPF-RFL2A STOP STATUS","MJ"],["Loop A","L01D045","DUTY SPF-RFL2A RUNNING STATUS","MJ"],["Loop A","L01D046","DUTY SPF-RFL2A NO FLOW STATUS","MJ"],["Loop A","L01D047","DUTY SPF-RFL2A L1 POWER STATUS","MJ"],["Loop A","L01D048","DUTY SPF-RFL2A L2 POWER STATUS","MJ"],["Loop A","L01D049","DUTY SPF-RFL2A L3 POWER STATUS","MJ"],["Loop A","L01D050","DUTY SPF-RFL2A RUN CONTROL","CJ"],["Loop A","L01D051","STANDBY AFA-RFL2A-01 L1 POWER STATUS","MJ"],["Loop A","L01D052","STANDBY AFA-RFL2A-01 L2 POWER STATUS","MJ"],["Loop A","L01D053","STANDBY AFA-RFL2A-01 L3 POWER STATUS","MJ"],["Loop A","L01D054","STANDBY AFA-RFL2A-01 RUN CONTROL","CJ"],["Loop A","L01D055","STANDBY AFA-RFL2A-01 STOP STATUS","MJ"],["Loop A","L01D056","STANDBY AFA-RFL2A-01 RUNNING STATUS","MJ"],["Loop A","L01D057","STANDBY AFA-RFL2A-01 NO FLOW STATUS","MJ"],["Loop A","L01D058","DUTY AFA-RFL2A-01 STOP STATUS","MJ"],["Loop A","L01D059","DUTY AFA-RFL2A-01 RUNNING STATUS","MJ"],["Loop A","L01D060","DUTY AFA-RFL2A-01 NO FLOW STATUS","MJ"],["Loop A","L01D061","DUTY AFA-RFL2A-01 L1 POWER STATUS","MJ"],["Loop A","L01D062","DUTY AFA-RFL2A-01 L2 POWER STATUS","MJ"],["Loop A","L01D063","DUTY AFA-RFL2A-01 L3 POWER STATUS","MJ"],["Loop A","L01D064","DUTY AFA-RFL2A-01 RUN CONTROL","CJ"],["Loop A","L01D065","2A PANEL AUTO STATUS","MJ"],["Loop A","L01D066","2A PANEL MANUAL STATUS","MJ"],["Loop A","L01D067","MSFD-RFL2A1 CLOSE STATUS","MJ"],["Loop A","L01D068","MSFD-RFL2A1 OPEN STATUS","MJ"],["Loop A","L01D069","MSFD-RFL2A1 CONTROL","CJ"],["Loop A","L01D070","SDRF-2A1 SMOKE Detector TRIP","MJ"],["Loop A","L01D071","SDRF-2A1 SMOKE Detector FIRE","MJ"],["Loop A","L01D072","MSFD-RFL2A2 CLOSE STATUS","MJ"],["Loop A","L01D073","MSFD-RFL2A2 OPEN STATUS","MJ"],["Loop A","L01D074","MSFD-RFL2A2 CONTROL","CJ"],["Loop A","L01D075","SDRF-2A2 SMOKE Detector TRIP","MJ"],["Loop A","L01D076","SDRF-2A2 SMOKE Detector FIRE","MJ"],["Loop A","L01D077","MSFD-1FL2B CLOSE(S)","MJ"],["Loop A","L01D078","MSFD-1FL2B OPEN(S)","MJ"],["Loop A","L01D079","MSFD-1FL2B CONTROL","CJ"],["Loop A","L01D080","MSFD-2FL2B CLOSE(S)","MJ"],["Loop A","L01D081","MSFD-2FL2B OPEN(S)","MJ"],["Loop A","L01D082","MSFD-2FL2B CONTROL","CJ"],["Loop A","L01D083","MSFD-3FL2B CLOSE(S)","MJ"],["Loop A","L01D084","MSFD-3FL2B OPEN(S)","MJ"],["Loop A","L01D085","MSFD-3FL2B CONTROL","CJ"],["Loop A","L01D086","MSFD-5FL2B CLOSE(S)","MJ"],["Loop A","L01D087","MSFD-5FL2B OPEN(S)","MJ"],["Loop A","L01D088","MSFD-5FL2B CONTROL","CJ"],["Loop A","L01D089","MSFD-6FL2B CLOSE(S)","MJ"],["Loop A","L01D090","MSFD-6FL2B OPEN(S)","MJ"],["Loop A","L01D091","MSFD-6FL2B CONTROL","CJ"],["Loop A","L01D092","MSFD-7FL2B CLOSE(S)","MJ"],["Loop A","L01D093","MSFD-7FL2B OPEN(S)","MJ"],["Loop A","L01D094","MSFD-7FL2B CONTROL","CJ"],["Loop A","L01D095","MSFD-8FL2B CLOSE(S)","MJ"],["Loop A","L01D096","MSFD-8FL2B OPEN(S)","MJ"],["Loop A","L01D097","MSFD-8FL2B CONTROL","CJ"],["Loop A","L01D098","MSFD-9FL2B CLOSE(S)","MJ"],["Loop A","L01D099","MSFD-9FL2B OPEN(S)","MJ"],["Loop A","L01D100","MSFD-9FL2B CONTROL","CJ"],["Loop A","L01D101","MSFD-10FL2B CLOSE(S)","MJ"],["Loop A","L01D102","MSFD-10FL2B OPEN(S)","MJ"],["Loop A","L01D103","MSFD-10FL2B CONTROL","CJ"],["Loop A","L01D104","MSFD-11FL2B CLOSE(S)","MJ"],["Loop A","L01D105","MSFD-11FL2B OPEN(S)","MJ"],["Loop A","L01D106","MSFD-11FL2B CONTROL","CJ"],["Loop A","L01D107","MSFD-12FL2B CLOSE(S)","MJ"],["Loop A","L01D108","MSFD-12FL2B OPEN(S)","MJ"],["Loop A","L01D109","MSFD-12FL2B CONTROL","CJ"],["Loop A","L01D110","MSFD-13FL2B CLOSE(S)","MJ"],["Loop A","L01D111","MSFD-13FL2B OPEN(S)","MJ"],["Loop A","L01D112","MSFD-13FL2B CONTROL","CJ"],["Loop A","L01D113","STANDBY SPF-RFL2B STOP STATUS","MJ"],["Loop A","L01D114","STANDBY SPF-RFL2B RUNNING STATUS","MJ"],["Loop A","L01D115","STANDBY SPF-RFL2B NO FLOW STATUS","MJ"],["Loop A","L01D116","STANDBY SPF-RFL2B L1 POWER STATUS","MJ"],["Loop A","L01D117","STANDBY SPF-RFL2B L2 POWER STATUS","MJ"],["Loop A","L01D118","STANDBY SPF-RFL2B L3 POWER STATUS","MJ"],["Loop A","L01D119","STANDBY SPF-RFL2B RUN CONTROL","CJ"],["Loop A","L01D120","DUTY SPF-RFL2B STOP STATUS","MJ"],["Loop A","L01D121","DUTY SPF-RFL2B RUNNING STATUS","MJ"],["Loop A","L01D122","DUTY SPF-RFL2B NO FLOW STATUS","MJ"],["Loop A","L01D123","DUTY SPF-RFL2B L1 POWER STATUS","MJ"],["Loop A","L01D124","DUTY SPF-RFL2B L2 POWER STATUS","MJ"],["Loop A","L01D125","DUTY SPF-RFL2B L3 POWER STATUS","MJ"],["Loop A","L01D126","DUTY SPF-RFL2B RUN CONTROL","CJ"],["Loop A","L01D127","STANDBY AFA-RFL2B-01 L1 POWER STATUS","MJ"],["Loop A","L01D128","STANDBY AFA-RFL2B-01 L2 POWER STATUS","MJ"],["Loop A","L01D129","STANDBY AFA-RFL2B-01 L3 POWER STATUS","MJ"],["Loop A","L01D130","STANDBY AFA-RFL2B-01 RUN CONTROL","CJ"],["Loop A","L01D131","STANDBY AFA-RFL2B-01 STOP STATUS","MJ"],["Loop A","L01D132","STANDBY AFA-RFL2B-01 RUNNING STATUS","MJ"],["Loop A","L01D133","STANDBY AFA-RFL2B-01 NO FLOW STATUS","MJ"],["Loop A","L01D134","DUTY AFA-RFL2B-01 STOP STATUS","MJ"],["Loop A","L01D135","DUTY AFA-RFL2B-01 RUNNING STATUS","MJ"],["Loop A","L01D136","DUTY AFA-RFL2B-01 NO FLOW STATUS","MJ"],["Loop A","L01D137","DUTY AFA-RFL2B-01 L1 POWER STATUS","MJ"],["Loop A","L01D138","DUTY AFA-RFL2B-01 L2 POWER STATUS","MJ"],["Loop A","L01D139","DUTY AFA-RFL2B-01 L3 POWER STATUS","MJ"],["Loop A","L01D140","DUTY AFA-RFL2B-01 RUN CONTROL","CJ"],["Loop A","L01D141","2B PANEL AUTO STATUS","MJ"],["Loop A","L01D142","2B PANEL MANUAL STATUS","MJ"],["Loop A","L01D143","MSFD-RFL2B1 CLOSE STATUS","MJ"],["Loop A","L01D144","MSFD-RFL2B1 OPEN STATUS","MJ"],["Loop A","L01D145","MSFD-RFL2B1 CONTROL","CJ"],["Loop A","L01D146","MSFD-RFL2B2 CLOSE STATUS","MJ"],["Loop A","L01D147","MSFD-RFL2B2 OPEN STATUS","MJ"],["Loop A","L01D148","MSFD-RFL2B2 CONTROL","CJ"],["Loop A","L01D149","SDRF-2B1 SMOKE Detector TRIP","MJ"],["Loop A","L01D150","SDRF-2B1 SMOKE Detector FIRE","MJ"],["Loop A","L01D151","SDRF-2B2 SMOKE Detector TRIP","MJ"],["Loop A","L01D152","SDRF-2B2 SMOKE Detector FIRE","MJ"],["Loop A","L01D153","GF 2B manual override CONTROL","CJ"],["Loop A","L01D154","GF 2Amanual override CONTROL","CJ"],["Loop C","L01D001","MSFD-1FL7A CLOSE(S)","MJ"],["Loop C","L01D002","MSFD-1FL7A OPEN(S)","MJ"],["Loop C","L01D003","MSFD-1FL7A CONTROL","CJ"],["Loop C","L01D004","MSFD-2FL7A CLOSE(S)","MJ"],["Loop C","L01D005","MSFD-2FL7A OPEN(S)","MJ"],["Loop C","L01D006","MSFD-2FL7A CONTROL","CJ"],["Loop C","L01D007","MSFD-3FL7A CLOSE(S)","MJ"],["Loop C","L01D008","MSFD-3FL7A OPEN(S)","MJ"],["Loop C","L01D009","MSFD-3FL7A CONTROL","CJ"],["Loop C","L01D010","MSFD-5FL7A CLOSE(S)","MJ"],["Loop C","L01D011","MSFD-5FL7A OPEN(S)","MJ"],["Loop C","L01D012","MSFD-5FL7A CONTROL","CJ"],["Loop C","L01D013","MSFD-6FL7A CLOSE(S)","MJ"],["Loop C","L01D014","MSFD-6FL7A OPEN(S)","MJ"],["Loop C","L01D015","MSFD-6FL7A CONTROL","CJ"],["Loop C","L01D016","MSFD-7FL7A CLOSE(S)","MJ"],["Loop C","L01D017","MSFD-7FL7A OPEN(S)","MJ"],["Loop C","L01D018","MSFD-7FL7A CONTROL","CJ"],["Loop C","L01D019","MSFD-8FL7A CLOSE(S)","MJ"],["Loop C","L01D020","MSFD-8FL7A OPEN(S)","MJ"],["Loop C","L01D021","MSFD-8FL7A CONTROL","CJ"],["Loop C","L01D022","MSFD-9FL7A CLOSE(S)","MJ"],["Loop C","L01D023","MSFD-9FL7A OPEN(S)","MJ"],["Loop C","L01D024","MSFD-9FL7A CONTROL","CJ"],["Loop C","L01D025","MSFD-10FL7A CLOSE(S)","MJ"],["Loop C","L01D026","MSFD-10FL7A OPEN(S)","MJ"],["Loop C","L01D027","MSFD-10FL7A CONTROL","CJ"],["Loop C","L01D028","MSFD-11FL7A CLOSE(S)","MJ"],["Loop C","L01D029","MSFD-11FL7A OPEN(S)","MJ"],["Loop C","L01D030","MSFD-11FL7A CONTROL","CJ"],["Loop C","L01D031","MSFD-12FL7A CLOSE(S)","MJ"],["Loop C","L01D032","MSFD-12FL7A OPEN(S)","MJ"],["Loop C","L01D033","MSFD-12FL7A CONTROL","CJ"],["Loop C","L01D034","MSFD-13FL7A CLOSE(S)","MJ"],["Loop C","L01D035","MSFD-13FL7A OPEN(S)","MJ"],["Loop C","L01D036","MSFD-13FL7A CONTROL","CJ"],["Loop C","L01D037","STANDBY SPF-RFL7A STOP STATUS","MJ"],["Loop C","L01D038","STANDBY SPF-RFL7A RUNNING STATUS","MJ"],["Loop C","L01D039","STANDBY SPF-RFL7A NO FLOW STATUS","MJ"],["Loop C","L01D040","STANDBY SPF-RFL7A L1 POWER STATUS","MJ"],["Loop C","L01D041","STANDBY SPF-RFL7A L2 POWER STATUS","MJ"],["Loop C","L01D042","STANDBY SPF-RFL7A L3 POWER STATUS","MJ"],["Loop C","L01D043","STANDBY SPF-RFL7A RUN CONTROL","CJ"],["Loop C","L01D044","DUTY SPF-RFL7A STOP STATUS","MJ"],["Loop C","L01D045","DUTY SPF-RFL7A RUNNING STATUS","MJ"],["Loop C","L01D046","DUTY SPF-RFL7A NO FLOW STATUS","MJ"],["Loop C","L01D047","DUTY SPF-RFL7A L1 POWER STATUS","MJ"],["Loop C","L01D048","DUTY SPF-RFL7A L2 POWER STATUS","MJ"],["Loop C","L01D049","DUTY SPF-RFL7A L3 POWER STATUS","MJ"],["Loop C","L01D050","DUTY SPF-RFL7A RUN CONTROL","CJ"],["Loop C","L01D051","STANDBY AFA-RFL7A-01 L1 POWER STATUS","MJ"],["Loop C","L01D052","STANDBY AFA-RFL7A-01 L2 POWER STATUS","MJ"],["Loop C","L01D053","STANDBY AFA-RFL7A-01 L3 POWER STATUS","MJ"],["Loop C","L01D054","STANDBY AFA-RFL7A-01 RUN CONTROL","CJ"],["Loop C","L01D055","STANDBY AFA-RFL7A-01 STOP STATUS","MJ"],["Loop C","L01D056","STANDBY AFA-RFL7A-01 RUNNING STATUS","MJ"],["Loop C","L01D057","STANDBY AFA-RFL7A-01 NO FLOW STATUS","MJ"],["Loop C","L01D058","DUTY AFA-RFL7A-01 STOP STATUS","MJ"],["Loop C","L01D059","DUTY AFA-RFL7A-01 RUNNING STATUS","MJ"],["Loop C","L01D060","DUTY AFA-RFL7A-01 NO FLOW STATUS","MJ"],["Loop C","L01D061","DUTY AFA-RFL7A-01 L1 POWER STATUS","MJ"],["Loop C","L01D062","DUTY AFA-RFL7A-01 L2 POWER STATUS","MJ"],["Loop C","L01D063","DUTY AFA-RFL7A-01 L3 POWER STATUS","MJ"],["Loop C","L01D064","DUTY AFA-RFL7A-01 RUN CONTROL","CJ"],["Loop C","L01D065","7A PANEL AUTO STATUS","MJ"],["Loop C","L01D066","7A PANEL MANUAL STATUS","MJ"],["Loop C","L01D067","MSFD-RFL7A1 CLOSE STATUS","MJ"],["Loop C","L01D068","MSFD-RFL7A1 OPEN STATUS","MJ"],["Loop C","L01D069","MSFD-RFL7A1 CONTROL","CJ"],["Loop C","L01D070","SDRF-7A1 SMOKE Detector TRIP","MJ"],["Loop C","L01D071","SDRF-7A1 SMOKE Detector FIRE","MJ"],["Loop C","L01D072","MSFD-RFL7A2 CLOSE STATUS","MJ"],["Loop C","L01D073","MSFD-RFL7A2 OPEN STATUS","MJ"],["Loop C","L01D074","MSFD-RFL7A2 CONTROL","CJ"],["Loop C","L01D075","SDRF-7A2 SMOKE Detector TRIP","MJ"],["Loop C","L01D076","SDRF-7A2 SMOKE Detector FIRE","MJ"],["Loop C","L01D077","MSFD-1FL7B CLOSE(S)","MJ"],["Loop C","L01D078","MSFD-1FL7B OPEN(S)","MJ"],["Loop C","L01D079","MSFD-1FL7B CONTROL","CJ"],["Loop C","L01D080","MSFD-2FL7B CLOSE(S)","MJ"],["Loop C","L01D081","MSFD-2FL7B OPEN(S)","MJ"],["Loop C","L01D082","MSFD-2FL7B CONTROL","CJ"],["Loop C","L01D083","MSFD-3FL7B CLOSE(S)","MJ"],["Loop C","L01D084","MSFD-3FL7B OPEN(S)","MJ"],["Loop C","L01D085","MSFD-3FL7B CONTROL","CJ"],["Loop C","L01D086","MSFD-5FL7B CLOSE(S)","MJ"],["Loop C","L01D087","MSFD-5FL7B OPEN(S)","MJ"],["Loop C","L01D088","MSFD-5FL7B CONTROL","CJ"],["Loop C","L01D089","MSFD-6FL7B CLOSE(S)","MJ"],["Loop C","L01D090","MSFD-6FL7B OPEN(S)","MJ"],["Loop C","L01D091","MSFD-6FL7B CONTROL","CJ"],["Loop C","L01D092","MSFD-7FL7B CLOSE(S)","MJ"],["Loop C","L01D093","MSFD-7FL7B OPEN(S)","MJ"],["Loop C","L01D094","MSFD-7FL7B CONTROL","CJ"],["Loop C","L01D095","MSFD-8FL7B CLOSE(S)","MJ"],["Loop C","L01D096","MSFD-8FL7B OPEN(S)","MJ"],["Loop C","L01D097","MSFD-8FL7B CONTROL","CJ"],["Loop C","L01D098","MSFD-9FL7B CLOSE(S)","MJ"],["Loop C","L01D099","MSFD-9FL7B OPEN(S)","MJ"],["Loop C","L01D100","MSFD-9FL7B CONTROL","CJ"],["Loop C","L01D101","MSFD-10FL7B CLOSE(S)","MJ"],["Loop C","L01D102","MSFD-10FL7B OPEN(S)","MJ"],["Loop C","L01D103","MSFD-10FL7B CONTROL","CJ"],["Loop C","L01D104","MSFD-11FL7B CLOSE(S)","MJ"],["Loop C","L01D105","MSFD-11FL7B OPEN(S)","MJ"],["Loop C","L01D106","MSFD-11FL7B CONTROL","CJ"],["Loop C","L01D107","MSFD-12FL7B CLOSE(S)","MJ"],["Loop C","L01D108","MSFD-12FL7B OPEN(S)","MJ"],["Loop C","L01D109","MSFD-12FL7B CONTROL","CJ"],["Loop C","L01D110","MSFD-13FL7B CLOSE(S)","MJ"],["Loop C","L01D111","MSFD-13FL7B OPEN(S)","MJ"],["Loop C","L01D112","MSFD-13FL7B CONTROL","CJ"],["Loop C","L01D113","STANDBY SPF-RFL7B STOP STATUS","MJ"],["Loop C","L01D114","STANDBY SPF-RFL7B RUNNING STATUS","MJ"],["Loop C","L01D115","STANDBY SPF-RFL7B NO FLOW STATUS","MJ"],["Loop C","L01D116","STANDBY SPF-RFL7B L1 POWER STATUS","MJ"],["Loop C","L01D117","STANDBY SPF-RFL7B L2 POWER STATUS","MJ"],["Loop C","L01D118","STANDBY SPF-RFL7B L3 POWER STATUS","MJ"],["Loop C","L01D119","STANDBY SPF-RFL7B RUN CONTROL","CJ"],["Loop C","L01D120","DUTY SPF-RFL7B STOP STATUS","MJ"],["Loop C","L01D121","DUTY SPF-RFL7B RUNNING STATUS","MJ"],["Loop C","L01D122","DUTY SPF-RFL7B NO FLOW STATUS","MJ"],["Loop C","L01D123","DUTY SPF-RFL7B L1 POWER STATUS","MJ"],["Loop C","L01D124","DUTY SPF-RFL7B L2 POWER STATUS","MJ"],["Loop C","L01D125","DUTY SPF-RFL7B L3 POWER STATUS","MJ"],["Loop C","L01D126","DUTY SPF-RFL7B RUN CONTROL","CJ"],["Loop C","L01D127","STANDBY AFA-RFL7B-01 L1 POWER STATUS","MJ"],["Loop C","L01D128","STANDBY AFA-RFL7B-01 L2 POWER STATUS","MJ"],["Loop C","L01D129","STANDBY AFA-RFL7B-01 L3 POWER STATUS","MJ"],["Loop C","L01D130","STANDBY AFA-RFL7B-01 RUN CONTROL","CJ"],["Loop C","L01D131","STANDBY AFA-RFL7B-01 STOP STATUS","MJ"],["Loop C","L01D132","STANDBY AFA-RFL7B-01 RUNNING STATUS","MJ"],["Loop C","L01D133","STANDBY AFA-RFL7B-01 NO FLOW STATUS","MJ"],["Loop C","L01D134","DUTY AFA-RFL7B-01 STOP STATUS","MJ"],["Loop C","L01D135","DUTY AFA-RFL7B-01 RUNNING STATUS","MJ"],["Loop C","L01D136","DUTY AFA-RFL7B-01 NO FLOW STATUS","MJ"],["Loop C","L01D137","DUTY AFA-RFL7B-01 L1 POWER STATUS","MJ"],["Loop C","L01D138","DUTY AFA-RFL7B-01 L2 POWER STATUS","MJ"],["Loop C","L01D139","DUTY AFA-RFL7B-01 L3 POWER STATUS","MJ"],["Loop C","L01D140","DUTY AFA-RFL7B-01 RUN CONTROL","CJ"],["Loop C","L01D141","7B PANEL AUTO STATUS","MJ"],["Loop C","L01D142","7B PANEL MANUAL STATUS","MJ"],["Loop C","L01D143","MSFD-RFL7B1 CLOSE STATUS","MJ"],["Loop C","L01D144","MSFD-RFL7B1 OPEN STATUS","MJ"],["Loop C","L01D145","MSFD-RFL7B1 CONTROL","CJ"],["Loop C","L01D146","MSFD-RFL7B2 CLOSE STATUS","MJ"],["Loop C","L01D147","MSFD-RFL7B2 OPEN STATUS","MJ"],["Loop C","L01D148","MSFD-RFL7B2 CONTROL","CJ"],["Loop C","L01D149","SDRF-7B1 SMOKE Detector TRIP","MJ"],["Loop C","L01D150","SDRF-7B1 SMOKE Detector FIRE","MJ"],["Loop C","L01D151","SDRF-7B2 SMOKE Detector TRIP","MJ"],["Loop C","L01D152","SDRF-7B2 SMOKE Detector FIRE","MJ"],["Loop C","L01D153","GF 7B manual override CONTROL","CJ"],["Loop C","L01D154","GF 7A manual override CONTROL","CJ"]],"B":[["L01D001","MINI/DUAL MONITOR","SPF-RFL2A Duty Fan on/off"],["L01D002","MINI/DUAL MONITOR","SPF-RFL2A Standby Fan on/off"],["L01D003","MINI/DUAL MONITOR","SPF-RFL2B Duty Fan on/off"],["L01D004","MINI/DUAL MONITOR","SPF-RFL2B Standby Fan on/off"],["L01D005","MINI/DUAL MONITOR","SPF-RFL7A Duty Fan on/off"],["L01D006","MINI/DUAL MONITOR","SPF-RFL7A Standy Fan on/off"],["L01D007","MINI/DUAL MONITOR","SPF-RFL7B Duty Fan on/off"],["L01D008","MINI/DUAL MONITOR","SPF-RFL7B Standy Fan on/off"],["L01D009","MINI/DUAL MONITOR","AFR-RFL2A Duty Fan on/off"],["L01D010","MINI/DUAL MONITOR","AFR-RFL2A standby Fan on/off"],["L01D011","MINI/DUAL MONITOR","BFR-RFL2B Duty Fan on/off"],["L01D012","MINI/DUAL MONITOR","BFR-RFL2B Standby Fan on/off"],["L01D013","MINI/DUAL MONITOR","AFR-RFL7A Duty Fan on/off"],["L01D014","MINI/DUAL MONITOR","AFR-RFL7A standby Fan on/off"],["L01D015","MINI/DUAL MONITOR","AFR-RFL7B Duty Fan on/off"],["L01D016","MINI/DUAL MONITOR","AFR-RFL7B standby Fan on/off"],["L01D017","MINI/DUAL MONITOR","MSFD-RFL2A1 Intake Damper-1 open/off"],["L01D018","MINI/DUAL MONITOR","MSFD-RFL2A1 Intake Damper-2 open/off"],["L01D019","MINI/DUAL MONITOR","MSFD-RFL2B1 Intake Damper-1 open/off"],["L01D020","MINI/DUAL MONITOR","MSFD-RFL2B1 Intake Damper-2 open/off"],["L01D021","MINI/DUAL MONITOR","MSFD-RFL7A1 Intake Damper-1 open/off"],["L01D022","MINI/DUAL MONITOR","MSFD-RFL7A1 Intake Damper-2 open/off"],["L01D023","MINI/DUAL MONITOR","MSFD-RFL7B1 Intake Damper-1 open/off"],["L01D024","MINI/DUAL MONITOR","MSFD-RFL7B1 Intake Damper-2 open/off"],["L01D025","MINI/DUAL MONITOR","MSFD-1FL2A Damper open/close"],["L01D026","MINI/DUAL MONITOR","MSFD-2FL2A Damper open/close"],["L01D027","MINI/DUAL MONITOR","MSFD-3FL2A Damper open/close"],["L01D028","MINI/DUAL MONITOR","MSFD-5FL2A Damper open/close"],["L01D029","MINI/DUAL MONITOR","MSFD-6FL2A Damper open/close"],["L01D030","MINI/DUAL MONITOR","MSFD-7FL2A Damper open/close"],["L01D031","MINI/DUAL MONITOR","MSFD-8FL2A Damper open/close"],["L01D032","MINI/DUAL MONITOR","MSFD-9FL2A Damper open/close"],["L01D033","MINI/DUAL MONITOR","MSFD-10FL2A Damper open/close"],["L01D034","MINI/DUAL MONITOR","MSFD-11FL2A Damper open/close"],["L01D035","MINI/DUAL MONITOR","MSFD-12FL2A Damper open/close"],["L01D036","MINI/DUAL MONITOR","MSFD-13FL2A Damper open/close"],["L01D037","MINI/DUAL MONITOR","MSFD-1FL2B Damper open/close"],["L01D038","MINI/DUAL MONITOR","MSFD-2FL2B Damper open/close"],["L01D039","MINI/DUAL MONITOR","MSFD-3FL2B Damper open/close"],["L01D040","MINI/DUAL MONITOR","MSFD-5FL2B Damper open/close"],["L01D041","MINI/DUAL MONITOR","MSFD-6FL2B Damper open/close"],["L01D042","MINI/DUAL MONITOR","MSFD-7FL2B Damper open/close"],["L01D043","MINI/DUAL MONITOR","MSFD-8FL2B Damper open/close"],["L01D044","MINI/DUAL MONITOR","MSFD-9FL2B Damper open/close"],["L01D045","MINI/DUAL MONITOR","MSFD-10FL2B Damper open/close"],["L01D046","MINI/DUAL MONITOR","MSFD-11FL2B Damper open/close"],["L01D047","MINI/DUAL MONITOR","MSFD-12FL2B Damper open/close"],["L01D048","MINI/DUAL MONITOR","MSFD-13FL2B Damper open/close"],["L01D049","MINI/DUAL MONITOR","MSFD-1FL7A Damper open/close"],["L01D050","MINI/DUAL MONITOR","MSFD-2FL7A Damper open/close"],["L01D051","MINI/DUAL MONITOR","MSFD-3FL7A Damper open/close"],["L01D052","MINI/DUAL MONITOR","MSFD-5FL7A Damper open/close"],["L01D053","MINI/DUAL MONITOR","MSFD-6FL7A Damper open/close"],["L01D054","MINI/DUAL MONITOR","MSFD-7FL7A Damper open/close"],["L01D055","MINI/DUAL MONITOR","MSFD-8FL7A Damper open/close"],["L01D056","MINI/DUAL MONITOR","MSFD-9FL7A Damper open/close"],["L01D057","MINI/DUAL MONITOR","MSFD-10FL7A Damper open/close"],["L01D058","MINI/DUAL MONITOR","MSFD-11FL7A Damper open/close"],["L01D059","MINI/DUAL MONITOR","MSFD-12FL7A Damper open/close"],["L01D060","MINI/DUAL MONITOR","MSFD-13FL7A Damper open/close"],["L01D061","MINI/DUAL MONITOR","MSFD-1FL7B Damper open/close"],["L01D062","MINI/DUAL MONITOR","MSFD-2FL7B Damper open/close"],["L01D063","MINI/DUAL MONITOR","MSFD-3FL7B Damper open/close"],["L01D064","MINI/DUAL MONITOR","MSFD-5FL7B Damper open/close"],["L01D065","MINI/DUAL MONITOR","MSFD-6FL7B Damper open/close"],["L01D066","MINI/DUAL MONITOR","MSFD-7FL7B Damper open/close"],["L01D067","MINI/DUAL MONITOR","MSFD-8FL7B Damper open/close"],["L01D068","MINI/DUAL MONITOR","MSFD-9FL7B Damper open/close"],["L01D069","MINI/DUAL MONITOR","MSFD-10FL7B Damper open/close"],["L01D070","MINI/DUAL MONITOR","MSFD-11FL7B Damper open/close"],["L01D071","MINI/DUAL MONITOR","MSFD-12FL7B Damper open/close"],["L01D072","MINI/DUAL MONITOR","MSFD-13FL7B Damper open/close"],["L01D074","RELAY","MANUAL OVERRIDE"],["L01D075","RELAY","Buzzer Control"]]};
+
+/* ---------- pairing M <-> D by label (verified against the point list) ---------- */
+function normLabel(s){
+  s = String(s || "").toUpperCase().trim().replace(/\s+/g, " ");
+  s = s.replace(/([0-9][AB])MANUAL/g, "$1 MANUAL");
+  s = s.replace("MAN. OVERRIDE", "MANUAL OVERRIDE");
+  s = s.replace("S/D TRIP", "SMOKE DETECTOR TRIP").replace("S/D FIRE", "SMOKE DETECTOR FIRE");
+  s = s.replace("POWER ON", "POWER").replace("POWER STATUS", "POWER");
+  s = s.replace(/ STATUS$/, "");
+  return s;
+}
+var dByNorm = {};
+DATA.D.forEach(function(r){ dByNorm[normLabel(r[2])] = {sheet:r[0], address:r[1], label:r[2], system:r[3]}; });
+var buttonByNum = {};
+DATA.B.forEach(function(r){ buttonByNum[parseInt(r[0].slice(-3), 10)] = {address:r[0], device:r[1], label:r[2]}; });
+
+var POINTS = DATA.M.map(function(r){
+  var m = r[0], num = parseInt(m.slice(-3), 10);
+  var p = { m:m, type:r[1], device:r[2], label:r[3], zone:(r[4]||"").replace(/^,/, ""), num:num, d:null, system:null };
+  if (m.indexOf("L02") === 0 && buttonByNum[num]) {
+    var b = buttonByNum[num];
+    p.d = { sheet:"Loop B", address:b.address, label:b.label };
+    p.system = (p.device === "RELAY") ? "CJ" : "MJ";
+  } else if (m.indexOf("L01") === 0 || m.indexOf("L03") === 0) {
+    var d = dByNorm[normLabel(p.label)];
+    if (d) { p.d = d; p.system = d.system; }
+  }
+  if (!p.system) p.system = (p.device === "RELAY") ? "CJ" : "MJ";
+  p.rotary = (p.system === "MJ" && p.d) ? parseInt(p.d.address.slice(-3), 10) : null;
+  p.cjLabel = (p.system === "CJ") ? num : null;
+  return p;
+});
+var byM = {};
+POINTS.forEach(function(p){ byM[p.m] = p; });
+function findLabel(label){
+  for (var i = 0; i < POINTS.length; i++) if (POINTS[i].label === label) return POINTS[i];
+  return null;
+}
+function findRe(re){
+  for (var i = 0; i < POINTS.length; i++) if (re.test(POINTS[i].label)) return POINTS[i];
+  return null;
+}
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+
+/* ---------- guided selection ---------- */
+var STAIRS = ["2A", "2B", "7A", "7B"];
+var FLOORS = [1,2,3,5,6,7,8,9,10,11,12,13];
+var EQUIP = [
+  { id:"spf-duty",    name:"SPF Duty",     sub:"Pressurization fan" },
+  { id:"spf-standby", name:"SPF Standby",  sub:"Pressurization fan" },
+  { id:"afa-duty",    name:"AFA Duty",     sub:"AFA fan" },
+  { id:"afa-standby", name:"AFA Standby",  sub:"AFA fan" },
+  { id:"floor",       name:"Floor Damper",     sub:"MSFD · select floor" },
+  { id:"roof1",       name:"Roof Damper 1",    sub:"MSFD-RFL intake damper" },
+  { id:"roof2",       name:"Roof Damper 2",    sub:"MSFD-RFL intake damper" },
+  { id:"panel",       name:"Panel / Other",    sub:"Auto · manual · smoke detector" }
+];
+var state = { point:null, mode:"normal", understood:"", candidates:null, message:"" };
+
+function fanPrefix(stair, type, duty){
+  return (duty ? "DUTY " : "STANDBY ") + type + "-RFL" + stair + (type === "AFA" ? "-01" : "");
+}
+function fanButton(stair, type, duty){
+  var re = (type === "SPF")
+    ? new RegExp("^SPF-RFL" + stair + " " + (duty ? "Duty" : "SDB") + " FAN ON$")
+    : new RegExp("^(AFR|BFR)-RFL" + stair + " " + (duty ? "Duty" : "SDB") + " FAN ON$");
+  return findRe(re);
+}
+function signalsFor(stair, equip, floor){
+  var out = [];
+  function add(key, name, point){ out.push({ key:key, name:name, point:point || null }); }
+  if (equip.indexOf("spf") === 0 || equip.indexOf("afa") === 0) {
+    var type = equip.indexOf("spf") === 0 ? "SPF" : "AFA";
+    var duty = equip.indexOf("duty") > 0;
+    var pre = fanPrefix(stair, type, duty);
+    add("button", "Button on/off (start button)", fanButton(stair, type, duty));
+    add("run", "RUN CONTROL", findLabel(pre + " RUN CONTROL"));
+    add("running", "RUNNING", findLabel(pre + " RUNNING"));
+    add("stop", "STOP", findLabel(pre + " STOP"));
+    add("noflow", "NO FLOW", findLabel(pre + " NO FLOW"));
+    add("l1", "L1 POWER", findLabel(pre + " L1 POWER ON"));
+    add("l2", "L2 POWER", findLabel(pre + " L2 POWER ON"));
+    add("l3", "L3 POWER", findLabel(pre + " L3 POWER ON"));
+  } else if (equip === "floor") {
+    var base = "MSFD-" + floor + "FL" + stair;
+    add("close", "CLOSE (blue lamp)", findLabel(base + " CLOSE(S)"));
+    add("open", "OPEN", findLabel(base + " OPEN(S)"));
+    add("control", "CONTROL", findLabel(base + " CONTROL"));
+    add("button", "Button open/close", findLabel(base + " DAMPER OPEN"));
+  } else if (equip === "roof1" || equip === "roof2") {
+    var n = equip === "roof1" ? "1" : "2";
+    var rb = "MSFD-RFL" + stair + n;
+    add("close", "CLOSE (blue lamp)", findLabel(rb + " CLOSE STATUS"));
+    add("open", "OPEN", findLabel(rb + " OPEN STATUS"));
+    add("control", "CONTROL", findLabel(rb + " CONTROL"));
+    add("btn1", "Button Intake Damper-1", findRe(new RegExp("^MSFD-RFL" + stair + "1 Intake DAMPER1 OPEN$")));
+    add("btn2", "Button Intake Damper-2", findRe(new RegExp("^MSFD-RFL" + stair + "1 Intake DAMPER2 OPEN$")));
+  } else if (equip === "panel") {
+    add("auto", "PANEL AUTO", findLabel(stair + " PANEL AUTO STATUS"));
+    add("manual", "PANEL MANUAL", findLabel(stair + " PANEL MANUAL STATUS"));
+    add("lamp", "PANEL MANUAL LAMP", findLabel(stair + " PANEL MANUAL LAMP"));
+    add("gf", "GF manual override CONTROL", findRe(new RegExp("^GF " + stair + " man\\. [Oo]verride CONTROL$")));
+    add("sd1t", "SDRF-" + stair + "1 smoke detector TRIP", findLabel("SDRF-" + stair + "1 S/D TRIP"));
+    add("sd1f", "SDRF-" + stair + "1 smoke detector FIRE", findLabel("SDRF-" + stair + "1 S/D FIRE"));
+    add("sd2t", "SDRF-" + stair + "2 smoke detector TRIP", findLabel("SDRF-" + stair + "2 S/D TRIP"));
+    add("sd2f", "SDRF-" + stair + "2 smoke detector FIRE", findLabel("SDRF-" + stair + "2 S/D FIRE"));
+    add("mod", "MOD-RFL" + stair + "1 CLOSED", findLabel("MOD-RFL" + stair + "1 CLOSED"));
+  }
+  return out;
+}
+function equipName(){
+  for (var i = 0; i < EQUIP.length; i++) if (EQUIP[i].id === state.equip) return EQUIP[i].name;
+  return "";
+}
+
+/* ---------- related chain for a point ---------- */
+function relatedFor(p){
+  var rows = [], m;
+  function push(role, point){ if (point) rows.push({ role:role, point:point }); }
+  if ((m = p.label.match(/^(DUTY|STANDBY) (SPF|AFA)-RFL(2A|2B|7A|7B)/)) ||
+      (m = p.label.match(/^(SPF|AFR|BFR)-RFL(2A|2B|7A|7B) (Duty|SDB)/))) {
+    var stair, type, duty;
+    if (m[1] === "DUTY" || m[1] === "STANDBY") { duty = m[1] === "DUTY"; type = m[2]; stair = m[3]; }
+    else { type = m[1] === "SPF" ? "SPF" : "AFA"; stair = m[2]; duty = m[3] === "Duty"; }
+    var pre = fanPrefix(stair, type, duty);
+    push("Button MJ", fanButton(stair, type, duty));
+    push("CJ start", findLabel(pre + " RUN CONTROL"));
+    push("RUNNING", findLabel(pre + " RUNNING"));
+    push("STOP", findLabel(pre + " STOP"));
+    push("NO FLOW", findLabel(pre + " NO FLOW"));
+    push("L1 POWER", findLabel(pre + " L1 POWER ON"));
+    push("L2 POWER", findLabel(pre + " L2 POWER ON"));
+    push("L3 POWER", findLabel(pre + " L3 POWER ON"));
+  } else if ((m = p.label.match(/^MSFD-(\d+)FL(2A|2B|7A|7B)/))) {
+    var base = "MSFD-" + m[1] + "FL" + m[2];
+    push("Button MJ", findLabel(base + " DAMPER OPEN"));
+    push("CJ control", findLabel(base + " CONTROL"));
+    push("CLOSE blue lamp", findLabel(base + " CLOSE(S)"));
+    push("OPEN", findLabel(base + " OPEN(S)"));
+  } else if ((m = p.label.match(/^MSFD-RFL(2A|2B|7A|7B)([12])/))) {
+    var rb = "MSFD-RFL" + m[1] + m[2];
+    push("Button Damper-1", findRe(new RegExp("^MSFD-RFL" + m[1] + "1 Intake DAMPER1 OPEN$")));
+    push("Button Damper-2", findRe(new RegExp("^MSFD-RFL" + m[1] + "1 Intake DAMPER2 OPEN$")));
+    push("CJ control", findLabel(rb + " CONTROL"));
+    push("CLOSE blue lamp", findLabel(rb + " CLOSE STATUS"));
+    push("OPEN", findLabel(rb + " OPEN STATUS"));
+  } else if ((m = p.label.match(/^(2A|2B|7A|7B) PANEL/)) || (m = p.label.match(/^GF (2A|2B|7A|7B)/))) {
+    push("PANEL AUTO", findLabel(m[1] + " PANEL AUTO STATUS"));
+    push("PANEL MANUAL", findLabel(m[1] + " PANEL MANUAL STATUS"));
+    push("GF override", findRe(new RegExp("^GF " + m[1] + " man\\. [Oo]verride CONTROL$")));
+  }
+  return rows;
+}
+
+/* ---------- rendering ---------- */
+function $(id){ return document.getElementById(id); }
+function tagHtml(p){
+  if (p.system === "MJ") return '<span class="tag mj">MJ</span>';
+  if (p.system === "CJ") return '<span class="tag cj">CJ</span>';
+  return '<span class="tag none">?</span>';
+}
+function moduleShort(p){
+  if (p.system === "MJ") return p.rotary != null ? "rotary " + p.rotary : "rotary not found";
+  return "label " + p.cjLabel;
+}
+function sigButtonHtml(name, p, pressed){
+  if (!p) return '<button class="sig" type="button" disabled><span class="name">' + esc(name) +
+    '<small>Not in point list</small></span></button>';
+  return '<button class="sig" type="button" data-m="' + p.m + '" aria-pressed="' + (pressed ? "true" : "false") + '">' +
+    tagHtml(p) +
+    '<span class="name">' + esc(name) + '<small>' + (name === p.label ? "" : esc(p.label) + ' · ') +
+    esc(moduleShort(p)) + (name === p.label ? (p.d ? ' · D ' + p.d.address + ' (' + esc(p.d.sheet) + ')' : ' · no D match') : '') + '</small></span>' +
+    '<span class="addr">' + p.m + '</span></button>';
+}
+
+function nextStepsHtml(p){
+  var items = [];
+  var rel = relatedFor(p);
+  function relPoint(role){ for (var i=0;i<rel.length;i++) if (rel[i].role===role) return rel[i].point; return null; }
+  if (state.mode === "wontstart") {
+    var btn = relPoint("Button MJ") || relPoint("Button Damper-1");
+    var run = relPoint("CJ start") || relPoint("CJ control") || p;
+    var running = relPoint("RUNNING"), noflow = relPoint("NO FLOW");
+    if (btn) items.push('Press the start button. Panel READ POINT <b>' + btn.m + '</b> (button MJ rotary <b>' + btn.rotary + '</b>) — does the panel receive the button signal? No signal: button, 24V relay, MJ module ' + btn.rotary + ' or wiring.');
+    items.push('Panel received it but <b>CJ ' + run.cjLabel + '</b> (' + run.m + ') does not energise: check panel auto/manual, and whether the point is disabled.');
+    items.push('CJ energised: measure 24V DC at the starter / actuator incoming terminals. No 24V: CJ contact or wiring. 24V present: fault is inside the starter — overload tripped, stop/E-stop locked, contactor not pulling in, phase missing (check L1/L2/L3 lamps).');
+    if (running) items.push('Starts then stops: check RUNNING <b>' + running.m + '</b>' + (noflow ? ' and NO FLOW <b>' + noflow.m + '</b> — airflow not proved will trip it' : '') + '.');
+    return '<div class="nextbox"><h3 class="sec">Next — check in this order</h3><ol class="next">' +
+      items.map(function(x){ return "<li>" + x + "</li>"; }).join("") + "</ol></div>";
+  }
+  if (/CLOSE/.test(p.label)) items.push('First look at the damper itself: is it <b>fully closed</b>? Not fully closed, or something jammed, and the close limit switch never triggers — blue lamp stays off. Closed but no signal: check the close limit switch contact.');
+  if (/OPEN/.test(p.label) && /MSFD/.test(p.label)) items.push('First look at the damper itself: is it <b>fully open</b>? Not fully open and the open limit switch never triggers. Open but no signal: check the open limit switch contact.');
+  if (/L[123] POWER/.test(p.label)) items.push('Check the phase supply at the starter first — if that phase is really missing, do not start the fan.');
+  items.push('Go to the fire panel <b>READ POINT</b>, enter <b>' + p.m + '</b> and check the display.');
+  if (p.system === "MJ" && p.rotary != null) {
+    items.push('<span class="warn">NO ANSWER</span> = MJ module not responding: replace the module, set rotary back to <b>' + p.rotary +
+      '</b> (D address ' + p.d.address + '), reconnect the wires as before, then READ POINT ' + p.m + ' again. Still NO ANSWER after replacement: check the loop wiring.');
+    items.push('Responds but fault = module receives the signal; check power supply / relay contact / limit switch. Display normal but lamp off = lamp or lamp wiring faulty.');
+  } else if (p.system === "MJ") {
+    items.push('<span class="warn">NO ANSWER</span> = module not responding, but no D address for this point in the point list. <b>Do not guess the rotary</b> — check the module on site / point list first.');
+    items.push('Responds but fault = check power supply / relay contact / limit switch. Display normal but lamp off = lamp or lamp wiring faulty.');
+  } else {
+    items.push('<span class="warn">NO ANSWER</span> = CJ module not responding: check the CJ with handwritten label <b>' + p.cjLabel + '</b> and the loop wiring.');
+    items.push('Responds but does not operate = check CJ contact output and whether the starter / actuator receives it; panel not outputting control = check panel auto/manual and whether the point is disabled.');
+  }
+  return '<div class="nextbox"><h3 class="sec">Next</h3><ol class="next">' +
+    items.map(function(x){ return "<li>" + x + "</li>"; }).join("") + "</ol></div>";
+}
+
+function renderResult(){
+  var el = $("result"), p = state.point;
+  if (state.candidates && state.candidates.length) {
+    el.innerHTML = (state.understood ? '<p class="understood">Understood: <b>' + esc(state.understood) + '</b></p>' : '') +
+      '<p class="r-label">Which one is it?</p>' +
+      '<p class="r-sub">Not enough to pin it down — tap the matching point. Add the staircase, duty/standby or signal to narrow it.</p>' +
+      '<div class="rlist">' + state.candidates.map(function(c){
+        return sigButtonHtml(c.name, c.point, false);
+      }).join("") + '</div>';
+    return;
+  }
+  if (!p) {
+    el.innerHTML =
+      (state.message ? '<p class="r-label">' + esc(state.message) + '</p>' +
+        '<p class="r-sub">Try adding the staircase (2A / 2B / 7A / 7B), the equipment (SPF / AFA / damper) and the faulty signal (L3 lamp, blue lamp, won\'t start), or use SEARCH POINTS below.</p>' : '') +
+      '<p class="result-empty">Describe the fault above and tap <b>Find point</b> — the M address to check at the panel and the MJ rotary / CJ label appear here.</p>' +
+      '<div class="legend">' +
+      '<div><span class="tag mj">MJ</span><span>Monitoring input — set <b>rotary</b> when replacing the module (D address number)</span></div>' +
+      '<div><span class="tag cj">CJ</span><span>Control output relay — handwritten <b>label</b> on the module (M address number)</span></div>' +
+      '<div><span class="tag none">M</span><span>Enter the <b>M address</b> at panel READ POINT to check for NO ANSWER</span></div>' +
+      '</div>';
+    return;
+  }
+  var html = (state.understood ? '<p class="understood">Understood: <b>' + esc(state.understood) + '</b></p>' : '') +
+    '<p class="r-label">' + esc(p.label) + '</p>' +
+    '<p class="r-sub">' + esc(p.device) + ' · ' + esc(p.type) + (p.zone ? ' · zone ' + esc(p.zone) : '') + '</p>';
+  html += '<div class="bigbox panel"><p class="cap">PANEL CHECK (READ POINT) — M address</p>' +
+    '<div class="big">' + p.m + '</div>' +
+    '<p class="note">' + esc(p.label) + ' — check for NO ANSWER</p></div>';
+  if (p.system === "MJ" && p.rotary != null) {
+    html += '<div class="bigbox mj"><p class="cap">MJ ROTARY (REPLACE MODULE)</p>' +
+      '<div class="big">' + p.rotary + '</div>' +
+      '<p class="note">D address ' + p.d.address + ' · ' + esc(p.d.sheet) + ' · ' + esc(p.d.label) + '</p></div>';
+  } else if (p.system === "CJ") {
+    html += '<div class="bigbox cj"><p class="cap">CJ LABEL (REPLACE MODULE)</p>' +
+      '<div class="big">' + p.cjLabel + '</div>' +
+      '<p class="note">' + (p.d ? 'D address ' + p.d.address + ' · ' + esc(p.d.sheet) + ' · ' + esc(p.d.label)
+                                 : 'No matching D address in point list; label follows the M address number') + '</p></div>';
+  } else {
+    html += '<div class="bigbox unknown"><p class="cap">MJ ROTARY (REPLACE MODULE)</p>' +
+      '<div class="big">No match found</div>' +
+      '<p class="note">No matching D address for this point in the point list. Do not guess the rotary — check the module on site first.</p></div>';
+  }
+  html += '<div class="copyrow"><button type="button" id="copyM">Copy ' + p.m + '</button>' +
+    '<button type="button" id="copyAll">Copy all</button></div>';
+  var rel = relatedFor(p);
+  if (rel.length > 1) {
+    html += '<h3 class="sec">' + (state.mode === "wontstart"
+      ? 'Whole chain — button MJ rotary → CJ label → status (tap a point to view it)'
+      : 'Related points on the same equipment (tap to view)') + '</h3><div class="chain">' +
+      rel.map(function(r){
+        var q = r.point;
+        return '<button class="sig chainrow" type="button" data-m="' + q.m + '" aria-pressed="' + (q.m === p.m) + '">' +
+          '<span class="role">' + esc(r.role) + tagHtml(q) + '</span>' +
+          '<span class="name">' + esc(q.label) + '<small>' + q.m + (q.d ? ' · D ' + q.d.address : '') + '</small></span>' +
+          '<span class="num">' + (q.system === "MJ" ? (q.rotary != null ? q.rotary : "—") : q.cjLabel) + '</span></button>';
+      }).join("") + '</div>';
+  }
+  html += nextStepsHtml(p);
+  el.innerHTML = html;
+  $("copyM").addEventListener("click", function(){ copyText(p.m, this); });
+  $("copyAll").addEventListener("click", function(){
+    var lines = [p.label, "Panel M address: " + p.m];
+    if (p.system === "MJ") lines.push("MJ rotary: " + (p.rotary != null ? p.rotary : "no match found") +
+      (p.d ? " (D address " + p.d.address + ", " + p.d.sheet + ")" : ""));
+    else lines.push("CJ label: " + p.cjLabel + (p.d ? " (D address " + p.d.address + ", " + p.d.sheet + ")" : ""));
+    copyText(lines.join("\n"), this);
+  });
+}
+function copyText(text, btn){
+  function done(){ var old = btn.textContent; btn.textContent = "Copied"; btn.className = "done";
+    setTimeout(function(){ btn.textContent = old; btn.className = ""; }, 1600); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { /* leave text uncopied */ }
+    document.body.removeChild(ta);
+  }
+}
+function selectPoint(p, scroll){
+  state.point = p; state.candidates = null; state.message = "";
+  renderResult(); renderSearch();
+  if (scroll) {
+    requestAnimationFrame(function(){
+      $("result").scrollIntoView({ behavior: "auto", block: "start" });
+    });
+  }
+}
+
+/* ---------- describe the fault: keyword parser (Chinese / English) ---------- */
+function sigPoint(stair, equip, floor, key){
+  var sigs = signalsFor(stair, equip, floor);
+  for (var i = 0; i < sigs.length; i++) if (sigs[i].key === key) return sigs[i].point;
+  return null;
+}
+function parseFault(raw){
+  var text = String(raw || "").trim();
+  var up = text.toUpperCase();
+  var out = { point:null, candidates:null, mode:"normal", understood:"", message:"" };
+  if (!text) { out.message = "Type the fault first."; return out; }
+
+  /* explicit M address */
+  var mAddr = up.match(/L0[1-8]M\d{3}/);
+  if (mAddr && byM[mAddr[0]]) {
+    out.point = byM[mAddr[0]]; out.understood = mAddr[0];
+    return out;
+  }
+
+  var stairM = up.match(/(2A|2B|7A|7B)/);
+  var stair = stairM ? stairM[1] : null;
+  var phaseM = up.match(/(?:^|[^A-Z0-9])L([123])(?![0-9])/);
+  var phase = phaseM ? "l" + phaseM[1] : null;
+  var floorM = text.match(/(\d{1,2})\s*(?:樓|层|F\b|FL\b)/i);
+  var floor = floorM ? parseInt(floorM[1], 10) : null;
+  if (floor != null && FLOORS.indexOf(floor) < 0) floor = null;
+
+  var wontStart = /起動唔到|啟動唔到|開唔到|開唔著|唔起動|無法開啟|無法啟動|按起動|WON'?T START|CANNOT START|FAIL(ED)? TO START|NOT STARTING|NO START/.test(up);
+  var isDamper = /MSFD|DAMPER|防煙閘|電動閘|閘/.test(up);
+  var isSPF = /SPF|加壓扇|加壓風扇/.test(up);
+  var isAFA = /AFA|AFR|BFR/.test(up);
+  var isFan = isSPF || isAFA || /風扇|FAN/.test(up);
+  var duty = null;
+  if (/STANDBY|SDB|後備|備用|STANDY/.test(up)) duty = false;
+  else if (/DUTY|常用|主扇/.test(up)) duty = true;
+
+  var signal = null, signalName = "";
+  if (/藍燈|BLUE/.test(up)) { signal = "close"; signalName = "blue lamp (close)"; }
+  else if (/綠燈|GREEN/.test(up)) { signal = "open"; signalName = "green lamp (open)"; }
+  else if (phase) { signal = phase; signalName = "L" + phaseM[1] + " power lamp"; }
+  else if (/NO FLOW|無風|冇風|FLOW/.test(up)) { signal = "noflow"; signalName = "no flow"; }
+  else if (/RUNNING|運行|行緊/.test(up)) { signal = "running"; signalName = "running"; }
+  else if (/STOP|停止/.test(up) && !wontStart) { signal = "stop"; signalName = "stop"; }
+  else if (/CLOSE|關閉|閂埋|閂唔|閂/.test(up)) { signal = "close"; signalName = "close"; }
+  else if (/OPEN|開啟|打開/.test(up) && !wontStart) { signal = "open"; signalName = "open"; }
+  else if (/AUTO|自動/.test(up)) { signal = "auto"; signalName = "panel auto"; }
+  else if (/MANUAL|手動/.test(up)) { signal = "manual"; signalName = "panel manual"; }
+  else if (/按鈕|BUTTON/.test(up)) { signal = "button"; signalName = "button"; }
+  else if (/\bCJ\b|CONTROL|控制/.test(up)) { signal = "control"; signalName = "control (CJ)"; }
+  if (wontStart) out.mode = "wontstart";
+
+  /* point number: 130號 / 74號point / bare number left after stair, phase, floor */
+  var numM = text.match(/(\d{1,3})\s*號/) || text.match(/(\d{1,3})\s*(?:POINT|號|#)/i);
+  var pointNum = numM ? parseInt(numM[1], 10) : null;
+  if (pointNum == null) {
+    var stripped = up.replace(/(2A|2B|7A|7B)/g, " ").replace(/(?:^|[^A-Z0-9])L[123](?![0-9])/g, " ");
+    if (floor != null) stripped = stripped.replace(new RegExp("\\b" + floor + "\\s*(F|FL)\\b"), " ");
+    var bare = stripped.match(/\b(\d{2,3})\b/);
+    if (bare) pointNum = parseInt(bare[1], 10);
+  }
+  /* 1號閘 / 2號閘 = roof damper 1 / 2, not a point number */
+  var roofIdx = null;
+  if (isDamper && pointNum != null && pointNum <= 2) { roofIdx = pointNum; pointNum = null; }
+
+  var bits = [];
+  if (stair) bits.push(stair + " staircase");
+  if (isSPF) bits.push("SPF"); else if (isAFA) bits.push("AFA");
+  else if (isDamper) bits.push("damper"); else if (isFan) bits.push("fan");
+  if (duty === true) bits.push("duty"); else if (duty === false) bits.push("standby");
+  if (floor != null) bits.push(floor + "/F");
+  if (roofIdx) bits.push("roof damper " + roofIdx);
+  if (pointNum != null) bits.push("point " + pointNum);
+  if (wontStart) bits.push("won't start");
+  else if (signalName) bits.push(signalName);
+  out.understood = bits.join(" · ");
+
+  function candidates(list){
+    var seen = {}, res = [];
+    list.forEach(function(p){ if (p && !seen[p.m]) { seen[p.m] = 1; res.push({ name:p.label, point:p }); } });
+    if (res.length === 1) { out.point = res[0].point; return out; }
+    if (res.length > 1) { out.candidates = res.slice(0, 12); return out; }
+    out.message = "No matching point in the point list.";
+    return out;
+  }
+  /* from an equipment point, pick the requested signal on the same equipment */
+  function signalOnEquipment(basePoint){
+    var rel = relatedFor(basePoint);
+    if (!rel.length) return basePoint;
+    var want = wontStart ? (isDamper ? "CJ control" : "CJ start")
+      : signal === "close" ? "CLOSE blue lamp"
+      : signal === "open" ? "OPEN"
+      : signal === "running" ? "RUNNING"
+      : signal === "stop" ? "STOP"
+      : signal === "noflow" ? "NO FLOW"
+      : signal === "l1" ? "L1 POWER"
+      : signal === "l2" ? "L2 POWER"
+      : signal === "l3" ? "L3 POWER"
+      : signal === "button" ? "Button MJ"
+      : signal === "control" ? (isDamper ? "CJ control" : "CJ start")
+      : null;
+    if (!want) return basePoint;
+    for (var i = 0; i < rel.length; i++) if (rel[i].role === want) return rel[i].point;
+    return basePoint;
+  }
+
+  /* 1) numbered point, narrowed by staircase / equipment words */
+  if (pointNum != null) {
+    var pool = POINTS.filter(function(p){ return p.num === pointNum; });
+    if (stair) {
+      var byStair = pool.filter(function(p){ return p.label.indexOf(stair) >= 0; });
+      if (byStair.length) pool = byStair;
+    }
+    if (isDamper) {
+      var dPool = pool.filter(function(p){ return /MSFD/.test(p.label); });
+      if (dPool.length) pool = dPool;
+    } else if (isFan) {
+      var fPool = pool.filter(function(p){ return /(SPF|AFA|AFR|BFR)/.test(p.label); });
+      if (fPool.length) pool = fPool;
+    }
+    if (isSPF) { var sPool = pool.filter(function(p){ return /SPF/.test(p.label); }); if (sPool.length) pool = sPool; }
+    if (isAFA) { var aPool = pool.filter(function(p){ return /(AFA|AFR|BFR)/.test(p.label); }); if (aPool.length) pool = aPool; }
+    if (duty !== null) {
+      var duPool = pool.filter(function(p){
+        return duty ? /(DUTY|Duty)/.test(p.label) : /(STANDBY|SDB|Standby)/.test(p.label);
+      });
+      if (duPool.length) pool = duPool;
+    }
+    return candidates(pool.map(signalOnEquipment));
+  }
+
+  /* 2) damper by staircase + floor / roof */
+  if (isDamper) {
+    var dSignal = wontStart ? "control" : (signal || "close");
+    if (!stair) {
+      out.message = "Which staircase? Add 2A, 2B, 7A or 7B.";
+      return out;
+    }
+    if (floor != null) return candidates([sigPoint(stair, "floor", floor, dSignal === "button" ? "button" : dSignal)]);
+    if (roofIdx) return candidates([sigPoint(stair, "roof" + roofIdx, null, dSignal)]);
+    /* roof damper 1 or 2 — do not guess */
+    return candidates([
+      sigPoint(stair, "roof1", null, dSignal),
+      sigPoint(stair, "roof2", null, dSignal)
+    ]);
+  }
+
+  /* 3) fan by staircase + type + duty */
+  if (isFan || phase || signal === "running" || signal === "stop" || signal === "noflow") {
+    if (!stair) { out.message = "Which staircase? Add 2A, 2B, 7A or 7B."; return out; }
+    var types = isSPF ? ["spf"] : isAFA ? ["afa"] : ["spf", "afa"];
+    var duties = duty === null ? [true, false] : [duty];
+    var fSignal = wontStart ? "run" : signal;
+    var list = [];
+    types.forEach(function(tp){
+      duties.forEach(function(du){
+        var equip = tp + (du ? "-duty" : "-standby");
+        if (fSignal) list.push(sigPoint(stair, equip, null, fSignal === "control" ? "run" : fSignal));
+        else ["l1", "l2", "l3", "running"].forEach(function(k){ list.push(sigPoint(stair, equip, null, k)); });
+      });
+    });
+    return candidates(list);
+  }
+
+  /* 4) panel auto / manual */
+  if ((signal === "auto" || signal === "manual") && stair) {
+    return candidates([sigPoint(stair, "panel", null, signal)]);
+  }
+
+  /* 5) fallback: keyword search, shown as candidates — never a guess */
+  var found = searchPoints(text.replace(/[藍綠]燈/g, function(x){ return x === "藍燈" ? " blue " : " green "; })
+                             .replace(/風扇/g, " fan ").replace(/防煙閘|閘/g, " damper ")
+                             .replace(/後備|備用/g, " standby ").replace(/燈無著|燈唔著|燈/g, " "));
+  if (found.length) return candidates(found.slice(0, 8));
+  out.message = "Could not match that description.";
+  return out;
+}
+function runDescribe(){
+  var r = parseFault($("desc").value);
+  state.point = r.point; state.candidates = r.candidates;
+  state.mode = r.mode; state.understood = r.understood; state.message = r.message;
+  renderResult();
+  requestAnimationFrame(function(){
+    $("result").scrollIntoView({ behavior: "auto", block: "start" });
+  });
+}
+
+/* ---------- search ---------- */
+var SYN = {
+  "fan":["FAN","SPF","AFA","AFR","BFR"], "damper":["MSFD","DAMPER"],
+  "button":["FAN ON","DAMPER OPEN","ON/OFF"], "power":["POWER"],
+  "running":["RUNNING"], "stop":["STOP"], "flow":["NO FLOW"],
+  "start":["RUN CONTROL","FAN ON"], "close":["CLOSE"], "closed":["CLOSE"],
+  "blue":["CLOSE"], "open":["OPEN"], "smoke":["SDRF","S/D","SMOKE"],
+  "detector":["SDRF","S/D"], "intake":["INTAKE"], "roof":["RFL"],
+  "standby":["STANDBY","SDB","STANDY"], "sdb":["STANDBY","SDB"],
+  "duty":["DUTY"], "rotary":["MJ"], "mj":["MJ"], "cj":["CJ"]
+};
+function searchPoints(q){
+  q = q.replace(/藍燈/g, " blue ").replace(/綠燈/g, " green ")
+       .replace(/風扇/g, " fan ").replace(/防煙閘/g, " damper ").replace(/閘/g, " damper ")
+       .replace(/後備|備用/g, " standby ").replace(/號/g, " ");
+  q = q.trim().toUpperCase();
+  if (!q) return [];
+  var tokens = q.split(/\s+/);
+  var scored = [];
+  POINTS.forEach(function(p){
+    var hay = (p.m + " " + p.label + " " + (p.d ? p.d.address + " " + p.d.label + " " + p.d.sheet : "") +
+               " " + p.system + " " + p.zone).toUpperCase();
+    var score = 0, ok = true;
+    for (var i = 0; i < tokens.length; i++) {
+      var t = tokens[i];
+      if (/^\d+$/.test(t)) {
+        var n = parseInt(t, 10);
+        if (p.num === n || p.rotary === n) score += 50;
+        else if (hay.indexOf(t) >= 0) score += 5;
+        else { ok = false; break; }
+      } else if (SYN[t.toLowerCase()] || SYN[t]) {
+        var alts = SYN[t.toLowerCase()] || SYN[t], hit = false, hitLabel = false;
+        for (var j = 0; j < alts.length; j++) {
+          if (p.label.toUpperCase().indexOf(alts[j]) >= 0) { hit = true; hitLabel = true; }
+          else if (hay.indexOf(alts[j]) >= 0) hit = true;
+        }
+        if (!hit) { ok = false; break; }
+        score += hitLabel ? 25 : 10;
+      } else if (/^L[123]$/.test(t)) {
+        /* phase token: must be a whole word, not part of RFL2A etc. */
+        if ((" " + p.label.toUpperCase() + " ").indexOf(" " + t + " ") >= 0) score += 25;
+        else { ok = false; break; }
+      } else if (hay.indexOf(t) >= 0) {
+        score += (p.m === t || (p.d && p.d.address === t)) ? 100
+               : (p.label.toUpperCase().indexOf(t) >= 0 ? 25 : 10);
+      } else { ok = false; break; }
+    }
+    if (ok) scored.push({ p:p, score:score });
+  });
+  scored.sort(function(a, b){ return b.score - a.score || (a.p.m < b.p.m ? -1 : 1); });
+  return scored.slice(0, 40).map(function(s){ return s.p; });
+}
+function renderSearch(){
+  var q = $("q").value, box = $("searchResults");
+  if (!q.trim()) { box.className = "hidden"; box.innerHTML = ""; return; }
+  var res = searchPoints(q);
+  box.className = "";
+  if (!res.length) {
+    box.innerHTML = '<p class="count">No match for "' + esc(q.trim()) + '" — try a number (e.g. 130) or 7B L3.</p>';
+    return;
+  }
+  box.innerHTML = '<p class="count">Found ' + res.length + (res.length === 1 ? ' point' : ' points') + (res.length >= 40 ? " (showing first 40 only — add keywords to narrow)" : "") + ' — tap to view the address:</p>' +
+    '<div class="rlist">' + res.map(function(p){
+      return sigButtonHtml(p.label, p, !!(state.point && state.point.m === p.m));
+    }).join("") + '</div>';
+}
+
+/* ---------- visual panel (layout from drawing 239449-DW-AC-601) ---------- */
+var vpStair = "2A";
+var vpItems = [];
+var vpSelected = -1;
+var vpCollapsed = false;
+
+function vpRegister(item){ vpItems.push(item); return vpItems.length - 1; }
+function vpBox(kind, heading, point, note){
+  return { kind:kind, heading:heading, point:point || null, note:note || "" };
+}
+function vpNoneBox(heading, note){ return { kind:"none", heading:heading, point:null, note:note || "" }; }
+
+function vpCell(label, iconHtml, item, ariaLabel){
+  var idx = vpRegister(item);
+  return '<button class="vp-cell" type="button" data-vp="' + idx + '" aria-pressed="' +
+    (idx === vpSelected ? "true" : "false") + '" aria-label="' + esc(ariaLabel || (item.title + " — " + label)) + '">' +
+    iconHtml + '<span class="vp-label">' + esc(label) + '</span></button>';
+}
+function vpLamp(label, color, item, ariaLabel){
+  return vpCell(label, '<span class="lamp ' + color + '" aria-hidden="true"></span>', item, ariaLabel);
+}
+function vpPush(label, color, item, ariaLabel){
+  return vpCell(label, '<span class="push ' + color + '" aria-hidden="true">PUSH</span>', item, ariaLabel);
+}
+function vpPlate(text, sub, light){
+  return '<div class="vp-plate' + (light ? " light" : "") + '">' + esc(text) +
+    (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>';
+}
+function pad2(n){ return (n < 10 ? "0" : "") + n; }
+
+/* one lamp = MJ status input only */
+function lampItem(title, sub, point, caution){
+  return { title:title, sub:sub, caution:caution || "",
+    boxes:[ point ? vpBox("MJ", "MJ STATUS INPUT", point)
+                  : vpNoneBox("NO MATCHING POINT", "No matching point for this lamp in the point list. No address is guessed.") ] };
+}
+/* one button = MJ button input + CJ control output */
+function buttonItem(title, sub, mjPoint, cjPoint, note){
+  var boxes = [];
+  boxes.push(mjPoint ? vpBox("MJ", "MJ BUTTON INPUT", mjPoint)
+                     : vpNoneBox("MJ BUTTON INPUT — NO MATCHING POINT", "No button input point for this button in the point list. No address is guessed."));
+  boxes.push(cjPoint ? vpBox("CJ", "CJ CONTROL OUTPUT", cjPoint)
+                     : vpNoneBox("CJ CONTROL OUTPUT — NO MATCHING POINT", "No control output point for this button in the point list. No address is guessed."));
+  return { title:title, sub:sub, note:note || "", boxes:boxes };
+}
+
+function fanName(stair, type){ return (type === "SPF" ? "SPF-RFL" : "ARF-RFL") + stair; }
+function fanSub(stair, type, duty){
+  return "Staircase " + stair + " · " + (type === "SPF" ? "Staircase pressurization fan" : "Air release fan") +
+    " · " + (duty ? "Duty motor" : "Standby motor");
+}
+function fanLampItem(stair, type, duty, label, suffix, caution){
+  var pre = fanPrefix(stair, type, duty);
+  return lampItem(fanName(stair, type) + " — " + (duty ? "DUTY MOTOR" : "STANDBY MOTOR") + " — " + label,
+    fanSub(stair, type, duty), findLabel(pre + " " + suffix), caution);
+}
+function fanButtonItem(stair, type, duty, label){
+  var pre = fanPrefix(stair, type, duty);
+  return buttonItem(fanName(stair, type) + " — " + (duty ? "DUTY MOTOR" : "STANDBY MOTOR") + " — " + label,
+    fanSub(stair, type, duty), fanButton(stair, type, duty), findLabel(pre + " RUN CONTROL"),
+    "Point list has one button input for this fan (fan on/off) — FAN START and FAN STOP share the same MJ input and CJ run control above.");
+}
+function fanBlockHtml(stair, type, duty){
+  var h = '<div class="fan-block">' + vpPlate(duty ? "DUTY MOTOR" : "STANDBY MOTOR", "", true);
+  h += '<div class="vp-row c3">' +
+    vpLamp("Power supply healthy L1", "amber", fanLampItem(stair, type, duty, "POWER SUPPLY HEALTHY L1", "L1 POWER ON")) +
+    vpLamp("Power supply healthy L2", "amber", fanLampItem(stair, type, duty, "POWER SUPPLY HEALTHY L2", "L2 POWER ON")) +
+    vpLamp("Power supply healthy L3", "amber", fanLampItem(stair, type, duty, "POWER SUPPLY HEALTHY L3", "L3 POWER ON")) +
+    '</div><div class="vp-row c3">' +
+    vpLamp("Stop", "blue", fanLampItem(stair, type, duty, "STOP", "STOP")) +
+    vpLamp("Running", "green", fanLampItem(stair, type, duty, "RUNNING", "RUNNING")) +
+    vpLamp("Fault (?)", "red", fanLampItem(stair, type, duty, "FAULT", "NO FLOW",
+      "FAULT lamp is linked to the NO FLOW point in the point list — this mapping is not confirmed yet. Check before replacing the module.")) +
+    '</div><div class="vp-row c2 fan-btns">' +
+    vpPush("Fan start", "green", fanButtonItem(stair, type, duty, "FAN START")) +
+    vpPush("Fan stop", "red", fanButtonItem(stair, type, duty, "FAN STOP")) +
+    '</div></div>';
+  return h;
+}
+function fanSectionHtml(stair, type){
+  var plate = type === "SPF" ? "STAIRCASE PRESSURIZATION FAN" : "AIR RELEASE FAN";
+  return '<div class="vp-sec">' + vpPlate(plate, fanName(stair, type)) +
+    '<div class="fan-cols">' + fanBlockHtml(stair, type, true) + fanBlockHtml(stair, type, false) + '</div></div>';
+}
+
+/* top two rows: white screw nameplate above each device, devices aligned */
+function topPlateHtml(lines){
+  return '<span class="top-plate"><span>' + lines + '</span></span>';
+}
+function topCell(plateLines, deviceHtml, item, ariaLabel){
+  var idx = vpRegister(item);
+  return '<button class="top-cell" type="button" data-vp="' + idx + '" aria-pressed="' +
+    (idx === vpSelected ? "true" : "false") + '" aria-label="' + esc(ariaLabel || item.title) + '">' +
+    topPlateHtml(plateLines) + '<span class="top-device">' + deviceHtml + '</span></button>';
+}
+function topLamp(plateLines, color, item, ariaLabel){
+  return topCell(plateLines, '<span class="lamp ' + color + '" aria-hidden="true"></span>', item, ariaLabel);
+}
+function topPush(plateLines, color, item, ariaLabel){
+  return topCell(plateLines, '<span class="push ' + color + '" aria-hidden="true">PUSH</span>', item, ariaLabel);
+}
+
+function commonHtml(stair){
+  var overrideMj = findLabel("MANUAL OVERRIDE");
+  var overrideCj = findRe(new RegExp("^GF " + stair + " man\\. [Oo]verride CONTROL$"));
+  var buzzer = findLabel("Buzzer Control");
+  var manualMj = findLabel(stair + " PANEL MANUAL STATUS");
+  var manualCj = findLabel(stair + " PANEL MANUAL LAMP");
+  var autoMj = findLabel(stair + " PANEL AUTO STATUS");
+  var modClosed = findLabel("MOD-RFL" + stair + "1 CLOSED");
+  var modName = "MOD-RFL" + stair + "1";
+  var h = '<div class="vp-sec">';
+  if (stair === "7A") {
+    h += '<div class="top-plate top-title"><span>THE CONTROL PANEL SHALL BE OPERATED ONLY BY AUTHORIZED PERSON</span></div>';
+  } else if (stair === "7B") {
+    h += '<div class="top-plate top-title"><span>STAIRCASE PRESSURIZATION SYSTEM SUPERVISORY PANEL</span></div>';
+  }
+  /* row 1: manual override switch / buzzer / mute / lamp test */
+  h += '<div class="top-row r1">';
+  h += topCell("MANUAL<br>OVERRIDE<br>SWITCH", '<span class="mushroom" aria-hidden="true">&#8635;</span>', {
+    title:"MANUAL OVERRIDE SWITCH", sub:"Supervisory panel · Staircase " + stair + " control",
+    note:"MJ input is the common manual override switch point. CJ output is the staircase " + stair + " ground-floor manual override control point in the point list.",
+    boxes:[ vpBox("MJ", "MJ INPUT", overrideMj), vpBox("CJ", "CJ CONTROL OUTPUT", overrideCj) ]
+  });
+  h += topCell("BUZZER", '<span class="buzzer-red" aria-hidden="true"></span>', {
+    title:"BUZZER", sub:"Supervisory panel",
+    boxes:[ buzzer ? vpBox("CJ", "CJ CONTROL OUTPUT", buzzer)
+                   : vpNoneBox("NO MATCHING POINT", "No buzzer point in the point list. No address is guessed.") ]
+  });
+  h += topPush("MUTE", "blue", {
+    title:"MUTE", sub:"Supervisory panel",
+    boxes:[ vpNoneBox("NO MATCHING POINT", "No mute point in the point list. No address is guessed — check the panel wiring on site.") ]
+  });
+  h += topPush("LAMP<br>TEST", "yellow", {
+    title:"LAMP TEST", sub:"Supervisory panel",
+    boxes:[ vpNoneBox("NO MATCHING POINT", "No lamp test point in the point list. No address is guessed — check the panel wiring on site.") ]
+  });
+  h += '</div>';
+
+  /* staircase plate centred above the AUTO lamp */
+  h += '<div class="stair-plate-row"><div class="stair-plate-wrap">' +
+    topPlateHtml("STAIRCASE<br>ST-0" + stair) + '</div></div>';
+
+  /* row 2: control status plate, mode lamps, by-pass damper lamps — one line */
+  h += '<div class="top-row r2">' +
+    '<div class="top-cell static" aria-hidden="true">' + topPlateHtml("CONTROL<br>STATUS") +
+    '<span class="top-device"></span></div>' +
+    topLamp("MANUAL<br>MODE OF<br>LOCAL<br>PANEL", "amber", {
+      title:"MANUAL MODE OF LOCAL PANEL", sub:"Staircase " + stair + " · Control status",
+      note:"MJ input is the local panel manual status. CJ output is the panel manual lamp relay point in the point list.",
+      boxes:[ vpBox("MJ", "MJ STATUS INPUT", manualMj), vpBox("CJ", "CJ LAMP OUTPUT", manualCj) ]
+    }) +
+    topLamp("AUTO<br>MODE OF<br>LOCAL<br>PANEL", "amber",
+      lampItem("AUTO MODE OF LOCAL PANEL", "Staircase " + stair + " · Control status", autoMj)) +
+    topLamp("MANUAL<br>OVERRIDE<br>MODE", "amber", {
+      title:"MANUAL OVERRIDE MODE", sub:"Staircase " + stair + " · Control status",
+      note:"CJ output is the staircase " + stair + " ground-floor manual override control point. MJ input is the common manual override switch point.",
+      boxes:[ vpBox("CJ", "CJ CONTROL OUTPUT", overrideCj), vpBox("MJ", "MJ INPUT", overrideMj) ]
+    }) +
+    topLamp("MOTORIZED<br>BY-PASS<br>DAMPER OPEN<small>(" + modName + ")</small>", "green", {
+      title:"MOTORIZED BY-PASS DAMPER OPEN", sub:"Staircase " + stair + " · MOD-RFL" + stair + "1",
+      boxes:[ vpNoneBox("NO MATCHING POINT",
+        "Point list has no open point for this damper — only the closed point" +
+        (modClosed ? " (" + modClosed.m + ", see the CLOSE lamp)" : "") + ". No address is guessed.") ]
+    }) +
+    topLamp("MOTORIZED<br>BY-PASS<br>DAMPER CLOSE<small>(" + modName + ")</small>", "red",
+      lampItem("MOTORIZED BY-PASS DAMPER CLOSE", "Staircase " + stair + " · MOD-RFL" + stair + "1", modClosed)) +
+    '</div></div>';
+  return h;
+}
+
+/* drawing positions: nameplate, FAULT, ALARM, nameplate, OPEN lamp, CLOSE lamp, OPEN button, CLOSE button */
+function smokeHtml(stair){
+  var h = '<div class="vp-sec"><div class="sd8">' +
+    '<span class="sd8-head">Smoke detector</span><span class="sd8-head">Fault lamp</span>' +
+    '<span class="sd8-head">Alarm lamp</span><span class="sd8-head">Motorized smoke damper</span>' +
+    '<span class="sd8-head">Open lamp</span><span class="sd8-head">Close lamp</span>' +
+    '<span class="sd8-head">Open button</span><span class="sd8-head">Close button</span>';
+  [1, 2].forEach(function(n){
+    var sd = "SD-RFL" + stair + n;
+    var sdSub = "Staircase " + stair + " · Smoke detector " + n + " · " + sd;
+    var msfd = "MSFD-RFL" + stair + n;
+    var msfdSub = "Staircase " + stair + " · Motorized smoke damper " + n + " · " + msfd;
+    var btn = findRe(new RegExp("^MSFD-RFL" + stair + "1 Intake DAMPER" + n + " OPEN$"));
+    var cj = findLabel(msfd + " CONTROL");
+    var btnNote = "Point list has one button input for this damper (open/off) — OPEN and CLOSE buttons share the same MJ input and CJ control above.";
+    h += '<div class="sd8-plate">' + sd + '<small>SMOKE DETECTOR</small></div>' +
+      vpLamp("Fault", "red",
+        lampItem(sd + " — FAULT", sdSub, findLabel("SDRF-" + stair + n + " S/D TRIP")),
+        sd + " fault lamp") +
+      vpLamp("Alarm", "red",
+        lampItem(sd + " — ALARM", sdSub, findLabel("SDRF-" + stair + n + " S/D FIRE")),
+        sd + " alarm lamp") +
+      '<div class="sd8-plate">' + msfd + '<small>MOTORIZED SMOKE DAMPER</small></div>' +
+      vpLamp("Open", "green",
+        lampItem(msfd + " — MOTORIZED SMOKE DAMPER OPEN", msfdSub, findLabel(msfd + " OPEN STATUS")),
+        msfd + " open lamp") +
+      vpLamp("Close", "blue",
+        lampItem(msfd + " — MOTORIZED SMOKE DAMPER CLOSE", msfdSub, findLabel(msfd + " CLOSE STATUS")),
+        msfd + " close lamp") +
+      vpPush("Open", "green",
+        buttonItem(msfd + " — OPEN OF MOTORIZED SMOKE DAMPER", msfdSub, btn, cj, btnNote),
+        msfd + " open button") +
+      vpPush("Close", "red",
+        buttonItem(msfd + " — CLOSE OF MOTORIZED SMOKE DAMPER", msfdSub, btn, cj, btnNote),
+        msfd + " close button");
+  });
+  return h + '</div></div>';
+}
+
+function dampersHtml(stair){
+  var h = '<div class="vp-sec">' + vpPlate("AIR RELEASE DAMPERS", "STAIRCASE " + stair) +
+    '<div class="damper-head"><span></span><span>Motorized smoke damper open — lamp</span>' +
+    '<span>Motorized smoke damper close — lamp</span><span>Open of motorized smoke damper — button</span>' +
+    '<span>Close of motorized smoke damper — button</span></div>';
+  FLOORS.forEach(function(floor){
+    var base = "MSFD-" + floor + "FL" + stair;
+    var sub = "Staircase " + stair + " · Air release damper · " + base;
+    var btn = findLabel(base + " DAMPER OPEN");
+    var cj = findLabel(base + " CONTROL");
+    var btnNote = "Point list has one button input for this damper (open/close) — OPEN and CLOSE buttons share the same MJ input and CJ control above.";
+    h += '<div class="damper-row">' +
+      '<div class="damper-name">' + base + '<small>AIR RELEASE DAMPER</small></div>' +
+      vpLamp("Open", "green", lampItem(base + " — MOTORIZED SMOKE DAMPER OPEN", sub, findLabel(base + " OPEN(S)")),
+        base + " open lamp") +
+      vpLamp("Close", "blue", lampItem(base + " — MOTORIZED SMOKE DAMPER CLOSE", sub, findLabel(base + " CLOSE(S)")),
+        base + " close lamp") +
+      vpPush("Open", "green", buttonItem(base + " — OPEN OF MOTORIZED SMOKE DAMPER", sub, btn, cj, btnNote),
+        base + " open button") +
+      vpPush("Close", "red", buttonItem(base + " — CLOSE OF MOTORIZED SMOKE DAMPER", sub, btn, cj, btnNote),
+        base + " close button") +
+      '</div>';
+  });
+  return h + '</div>';
+}
+
+function renderPanel(keepSelection){
+  vpItems = [];
+  if (!keepSelection) vpSelected = -1;
+  $("stairTabs").innerHTML = STAIRS.map(function(s){
+    return '<button type="button" data-stair="' + s + '" aria-pressed="' + (s === vpStair) + '">' +
+      '<small>STAIRCASE</small>' + s + '</button>';
+  }).join("");
+  $("panel").innerHTML =
+    '<p class="panel-hint">Supervisory panel — staircase ' + vpStair + ' column. Tap a lamp or button.</p>' +
+    '<div class="vp-legend">' +
+      '<span class="item"><span class="lamp green" aria-hidden="true"></span><span><b>LAMP</b><small>Chrome ring, glossy dome — indication only</small></span></span>' +
+      '<span class="item"><span class="push green" aria-hidden="true">PUSH</span><span><b>BUTTON</b><small>Big matte, black ring — press</small></span></span>' +
+    '</div>' +
+    commonHtml(vpStair) +
+    fanSectionHtml(vpStair, "SPF") +
+    smokeHtml(vpStair) +
+    fanSectionHtml(vpStair, "AFA") +
+    dampersHtml(vpStair);
+  renderPanelResult();
+}
+
+function addrBoxHtml(box){
+  if (box.kind === "none" || !box.point) {
+    return '<div class="addrbox none"><p class="cap">' + esc(box.heading) + '</p>' +
+      '<div class="addr-line"><span class="v small">No matching point in point list</span></div>' +
+      (box.note ? '<p class="note">' + esc(box.note) + '</p>' : '') + '</div>';
+  }
+  var p = box.point, h = '<div class="addrbox ' + (box.kind === "MJ" ? "mj" : "cj") + '">' +
+    '<p class="cap">' + esc(box.heading) + '</p>';
+  h += '<div class="addr-line"><span class="k">D address</span>' +
+    (p.d ? '<span class="v">' + p.d.address + '</span><span>(' + esc(p.d.sheet) + ')</span>'
+         : '<span class="v small">No matching D address in point list</span>') + '</div>';
+  h += '<div class="addr-line"><span class="k">M address</span><span class="v">' + p.m + '</span></div>';
+  if (box.kind === "MJ") {
+    h += '<div class="addr-line"><span class="k">Rotary</span>' +
+      (p.rotary != null ? '<span class="v">' + pad2(p.rotary) + '</span>'
+                        : '<span class="v small">Not found — do not guess</span>') + '</div>';
+  } else {
+    h += '<div class="addr-line"><span class="k">Label</span><span class="v">' + p.cjLabel + '</span></div>';
+  }
+  h += '<p class="note">Point list: ' + esc(p.label) + (box.note ? ' · ' + esc(box.note) : '') + '</p></div>';
+  return h;
+}
+
+function renderPanelResult(){
+  var el = $("panelResult"), item = vpItems[vpSelected];
+  el.className = "card" + (vpCollapsed ? " collapsed" : "");
+  if (!item) {
+    el.innerHTML = '<p class="r-label">Tap a lamp or button</p>' +
+      '<p class="r-sub">Its D address and M address appear here.</p>';
+    return;
+  }
+  var summary = item.boxes.map(function(box){
+    return box.point ? box.kind + " M " + box.point.m : box.heading + ": no point";
+  }).join(" · ");
+  var html = '<div class="pr-head"><p class="r-label">' + esc(item.title) + '</p>' +
+    '<button type="button" class="pr-toggle" id="prToggle" aria-expanded="' + (!vpCollapsed) + '">' +
+    (vpCollapsed ? "Show" : "Hide") + '</button></div>' +
+    '<p class="pr-summary">' + esc(summary) + '</p>' +
+    '<div class="pr-body"><p class="r-sub">' + esc(item.sub) + '</p>' +
+    '<div class="addr-grid' + (item.boxes.length > 1 ? " two" : "") + '">' +
+    item.boxes.map(addrBoxHtml).join("") + '</div>';
+  if (item.caution) html += '<div class="vp-caution">(?) ' + esc(item.caution) + '</div>';
+  if (item.note) html += '<p class="vp-note">' + esc(item.note) + '</p>';
+  html += '<p class="vp-note">Check the <b>M address</b> on the fire panel <b>READ POINT</b> for <span class="warn">NO ANSWER</span>.</p>';
+  html += '<div class="copyrow" style="margin-top:12px"><button type="button" id="copyVp">Copy addresses</button></div></div>';
+  el.innerHTML = html;
+  $("prToggle").addEventListener("click", function(){
+    vpCollapsed = !vpCollapsed;
+    el.classList.toggle("collapsed", vpCollapsed);
+    this.textContent = vpCollapsed ? "Show" : "Hide";
+    this.setAttribute("aria-expanded", String(!vpCollapsed));
+  });
+  $("copyVp").addEventListener("click", function(){
+    var lines = [item.title];
+    item.boxes.forEach(function(box){
+      if (!box.point) { lines.push(box.heading + ": no matching point in point list"); return; }
+      var p = box.point;
+      lines.push(box.heading + " — D " + (p.d ? p.d.address + " (" + p.d.sheet + ")" : "no match") +
+        " · M " + p.m + " · " + (box.kind === "MJ"
+          ? "rotary " + (p.rotary != null ? pad2(p.rotary) : "not found")
+          : "label " + p.cjLabel) + " · " + p.label);
+    });
+    copyText(lines.join("\n"), this);
+  });
+}
+
+function selectVp(idx, scroll){
+  vpSelected = idx;
+  var cells = $("panel").querySelectorAll("[data-vp]");
+  for (var j = 0; j < cells.length; j++) {
+    cells[j].setAttribute("aria-pressed", parseInt(cells[j].getAttribute("data-vp"), 10) === idx ? "true" : "false");
+  }
+  /* result card is always on screen (right column / sticky bottom) — no scrolling */
+  renderPanelResult();
+}
+
+/* ---------- events ---------- */
+var EXAMPLES = [
+  "SPF 7B duty L3 燈無著",
+  "2B 130號風扇起動唔到",
+  "7A 74號閘藍燈唔著",
+  "2A duty SPF L2 燈無著"
+];
+$("examples").innerHTML = EXAMPLES.map(function(x){
+  return '<button type="button" data-example="' + esc(x) + '">' + esc(x) + '</button>';
+}).join("");
+document.addEventListener("click", function(ev){
+  var el = ev.target.closest ? ev.target.closest("button") : null;
+  if (!el) return;
+  if (el.hasAttribute("data-view")) {
+    var view = el.getAttribute("data-view");
+    var tabs = document.querySelectorAll("[data-view]");
+    for (var i = 0; i < tabs.length; i++) tabs[i].setAttribute("aria-pressed", tabs[i] === el ? "true" : "false");
+    $("visualView").className = view === "visual" ? "" : "hidden";
+    $("findView").className = view === "find" ? "" : "hidden";
+    $("procedureView").className = view === "procedure" ? "" : "hidden";
+  } else if (el.hasAttribute("data-stair")) {
+    vpStair = el.getAttribute("data-stair");
+    renderPanel(false);
+  } else if (el.hasAttribute("data-vp")) {
+    selectVp(parseInt(el.getAttribute("data-vp"), 10), true);
+  } else if (el.hasAttribute("data-example")) {
+    $("desc").value = el.getAttribute("data-example");
+    runDescribe();
+  } else if (el.hasAttribute("data-m")) {
+    var p = byM[el.getAttribute("data-m")];
+    if (p) selectPoint(p, true);
+  }
+});
+$("findBtn").addEventListener("click", runDescribe);
+$("desc").addEventListener("keydown", function(ev){
+  if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); runDescribe(); }
+});
+$("q").addEventListener("input", renderSearch);
+$("clearQ").addEventListener("click", function(){ $("q").value = ""; renderSearch(); $("q").focus(); });
+
+renderResult();
+renderPanel(false);
+</script>
+
+<style>
+#pw-gate{position:fixed;inset:0;background:#3d0a0e;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;padding:20px}
+#pw-box{background:#fff;border-radius:16px;padding:28px 24px;max-width:340px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#pw-box h1{font-size:18px;margin:0 0 6px;color:#16202b}
+#pw-box p{font-size:14px;color:#5b6b7a;margin:0 0 18px}
+#pw-input{width:100%;padding:13px;font-size:17px;border:1.5px solid #d8e0e7;border-radius:10px;text-align:center;box-sizing:border-box}
+#pw-btn{width:100%;margin-top:12px;padding:13px;font-size:16px;font-weight:600;background:#7a1220;color:#fff;border:0;border-radius:10px;cursor:pointer}
+#pw-err{color:#c0272d;font-size:14px;min-height:20px;margin-top:10px}
+</style>
+<div id="pw-gate"><div id="pw-box">
+<h1>Staircase Pressurization<br>Point Finder</h1>
+<p>Enter password to continue</p>
+<input id="pw-input" type="password" autocomplete="current-password" placeholder="Password">
+<button id="pw-btn">Enter</button>
+<div id="pw-err"></div>
+</div></div>
+<script>
+(function(){
+  var HASH="ee0671cfe3270775df0c40c830e340149a2c24fecdaecc7b55409f0d3408af1a";
+  var gate=document.getElementById('pw-gate');
+  if(sessionStorage.getItem('sppf-ok')==='1'){gate.remove();return;}
+  document.body.style.overflow='hidden';
+  async function check(){
+    var v=document.getElementById('pw-input').value;
+    var buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
+    var hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+    if(hex===HASH){sessionStorage.setItem('sppf-ok','1');gate.remove();document.body.style.overflow='';}
+    else{document.getElementById('pw-err').textContent='Wrong password';}
+  }
+  document.getElementById('pw-btn').addEventListener('click',check);
+  document.getElementById('pw-input').addEventListener('keydown',function(e){if(e.key==='Enter')check();});
+  document.getElementById('pw-input').focus();
+})();
+</script>
+</body>
+</html>
